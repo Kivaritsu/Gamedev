@@ -247,7 +247,7 @@
     // =========================================================================
     const gl = glCanvas.getContext('webgl', { antialias: true });
     let prog = null, loc = {};
-    let boxMesh = null, sphereMesh = null, cylMesh = null;
+    let boxMesh = null, sphereMesh = null, cylMesh = null, femTorsoMesh = null, femLegMesh = null, femSkirtMesh = null, maleTorsoMesh = null, maleLegMesh = null, humanArmMesh = null;
     const tex = {};
 
     const VS = `attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUV;
@@ -256,17 +256,19 @@
     const FS = `precision mediump float; varying vec3 vW, vN; varying vec2 vUV;
       uniform sampler2D uTex;
       uniform vec3 uTint, uCamPos, uSkyCol, uSkyTop, uSunCol;
-      uniform float uEmissive, uAmb, uSpecPow, uSpecStr, uIsSky, uWetness, uNight, uTime;
+      uniform float uEmissive, uAmb, uSpecPow, uSpecStr, uIsSky, uWetness, uNight, uTime, uSkinSSS;
       uniform vec2 uUVScale;
 
       vec3 ptLight(vec3 lp, vec3 lc, float r, vec3 N, vec3 V, vec3 base, float specP, float specS){
         vec3 L = lp - vW; float d = length(L); L /= max(d, 0.01);
         float att = clamp(1.0 - d / r, 0.0, 1.0);
         att = att * att;
-        float diff = max(dot(N, L), 0.0);
+        float ndl = dot(N, L);
+        float diff = mix(max(ndl, 0.0), clamp((ndl + 0.45) / 1.45, 0.0, 1.0), uSkinSSS);
+        float sssGlow = pow(clamp(1.0 - abs(ndl), 0.0, 1.0), 2.2) * 0.22 * uSkinSSS;
         vec3 H = normalize(L + V);
         float spec = pow(max(dot(N, H), 0.0), specP) * specS;
-        return (base * diff + vec3(spec)) * lc * att;
+        return (base * diff + base * vec3(1.0, 0.42, 0.34) * sssGlow + vec3(spec)) * lc * att;
       }
 
       vec3 aces(vec3 x){
@@ -299,13 +301,20 @@
 
         vec3 N = normalize(vN);
         vec3 V = normalize(uCamPos - vW);
-        float wetBoost = mix(1.0, 2.2, uWetness * smoothstep(0.15, 0.6, texel.a));
+        // Subtle rain-puddle micro-ripple perturbation on wet horizontal street surfaces
+        if (uWetness > 0.4 && N.y > 0.85) {
+          float rip = sin(vW.x * 14.0 + uTime * 4.5) * cos(vW.z * 14.0 - uTime * 3.8) * 0.032 * uWetness;
+          N = normalize(N + vec3(rip, 0.0, rip * 0.8));
+        }
+
+        float wetBoost = mix(1.0, 2.4, uWetness * smoothstep(0.15, 0.6, texel.a));
         float sp = max(4.0, uSpecPow * wetBoost);
         float ss = uSpecStr * wetBoost;
 
         float ao = mix(0.68, 1.0, clamp(vW.y / 0.55, 0.0, 1.0));
         vec3 sunDir = normalize(vec3(0.42, 0.85, 0.35));
-        float sunDiff = max(dot(N, sunDir), 0.0);
+        float sunNdl = dot(N, sunDir);
+        float sunDiff = mix(max(sunNdl, 0.0), clamp((sunNdl + 0.45) / 1.45, 0.0, 1.0), uSkinSSS);
         vec3 sunH = normalize(sunDir + V);
         float sunSpec = pow(max(dot(N, sunH), 0.0), sp) * ss * 0.45;
         vec3 col = base * (uAmb + sunDiff * 0.52 * uSunCol) * ao + vec3(sunSpec) * uSunCol;
@@ -322,12 +331,12 @@
 
         // Fresnel rim & wet sky sheen
         float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-        col += mix(vec3(0.18, 0.30, 0.55), uSkyCol * 1.4, uWetness) * fres * (0.22 + 0.38 * uWetness);
+        col += mix(vec3(0.18, 0.30, 0.55), uSkyCol * 1.4, uWetness) * fres * (0.22 + 0.42 * uWetness);
 
         float fog = clamp((length(uCamPos - vW) - 20.0) / 56.0, 0.0, 0.86);
         col = mix(col, uSkyCol, fog);
         col = pow(aces(col), vec3(1.0 / 2.2));
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, texel.a);
       }`;
 
     function initGL() {
@@ -341,9 +350,12 @@
         uSkyCol: gl.getUniformLocation(prog,'uSkyCol'), uSkyTop: gl.getUniformLocation(prog,'uSkyTop'), uSunCol: gl.getUniformLocation(prog,'uSunCol'),
         uEmissive: gl.getUniformLocation(prog,'uEmissive'), uAmb: gl.getUniformLocation(prog,'uAmb'), uSpecPow: gl.getUniformLocation(prog,'uSpecPow'),
         uSpecStr: gl.getUniformLocation(prog,'uSpecStr'), uIsSky: gl.getUniformLocation(prog,'uIsSky'), uWetness: gl.getUniformLocation(prog,'uWetness'),
-        uNight: gl.getUniformLocation(prog,'uNight'), uTime: gl.getUniformLocation(prog,'uTime'), uUVScale: gl.getUniformLocation(prog,'uUVScale')
+        uNight: gl.getUniformLocation(prog,'uNight'), uTime: gl.getUniformLocation(prog,'uTime'), uSkinSSS: gl.getUniformLocation(prog,'uSkinSSS'),
+        uUVScale: gl.getUniformLocation(prog,'uUVScale')
       };
       gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       const mkTex = (sz, fn) => {
         const cv = document.createElement('canvas'); cv.width = sz; cv.height = sz; fn(cv.getContext('2d'), sz);
@@ -405,22 +417,65 @@
       tex.club     = makeBuildingTex('#171222', '#ec4899', '#2c193f', '#0d0914');
       tex.market   = makeBuildingTex('#281c1c', '#f59e0b', '#3a241b', '#160e0e');
 
-      const makeFace = (irisCol, scar) => mkTex(256, (g,s)=>{
-        const sk = g.createRadialGradient(s*0.5, s*0.48, 8, s*0.5, s*0.5, s*0.46);
-        sk.addColorStop(0, '#f5d9d0'); sk.addColorStop(1, '#b88b7f');
+      const makeFace = (irisCol, scar) => mkTex(512, (g,s)=>{
+        const sk = g.createRadialGradient(s*0.5, s*0.48, 16, s*0.5, s*0.5, s*0.46);
+        sk.addColorStop(0, scar ? '#e8c2b4' : '#f9e3db');
+        sk.addColorStop(0.55, scar ? '#cf9e8c' : '#e8c5ba');
+        sk.addColorStop(1, '#aa7e73');
         g.fillStyle=sk; g.fillRect(0,0,s,s);
-        for (const side of [-1,1]){
-          const ex=s*0.5+side*20, ey=s*0.46;
-          g.fillStyle='#f8fafc'; g.beginPath(); g.ellipse(ex,ey,8,5,0,0,Math.PI*2); g.fill();
-          g.fillStyle=irisCol; g.beginPath(); g.arc(ex,ey,4.5,0,Math.PI*2); g.fill();
-          g.fillStyle='#090d16'; g.beginPath(); g.arc(ex,ey,2,0,Math.PI*2); g.fill();
+        for (let i=0;i<700;i++){
+          g.fillStyle = i%2===0 ? 'rgba(255,255,255,0.02)' : 'rgba(130,75,65,0.02)';
+          g.fillRect(Math.random()*s, Math.random()*s, 2, 2);
         }
-        if (scar){ g.strokeStyle='#882a2a'; g.lineWidth=3; g.beginPath(); g.moveTo(s*0.5-26,s*0.42); g.lineTo(s*0.5-10,s*0.62); g.stroke(); }
-        g.fillStyle='#9e4d53'; g.beginPath(); g.ellipse(s*0.5, s*0.64, 9, 3.2, 0, 0, Math.PI*2); g.fill();
+        // Nose bridge highlight & nostrils
+        const nb = g.createLinearGradient(s*0.48, s*0.44, s*0.52, s*0.57);
+        nb.addColorStop(0,'rgba(255,245,240,0.3)'); nb.addColorStop(1,'rgba(200,145,135,0.16)');
+        g.fillStyle=nb; g.beginPath(); g.ellipse(s*0.5, s*0.525, 5, 20, 0, 0, Math.PI*2); g.fill();
+        for (const side of [-1,1]){
+          g.fillStyle='rgba(105,52,48,0.35)'; g.beginPath(); g.ellipse(s*0.5+side*6, s*0.572, 3, 1.8, side*0.3, 0, Math.PI*2); g.fill();
+          const bx=s*0.5+side*42, by=s*0.545;
+          const bl=g.createRadialGradient(bx,by,2,bx,by,28); bl.addColorStop(0,'rgba(225,115,125,0.28)'); bl.addColorStop(1,'rgba(225,115,125,0)');
+          g.fillStyle=bl; g.beginPath(); g.arc(bx,by,28,0,Math.PI*2); g.fill();
+        }
+        const ey=s*0.47;
+        for (const side of [-1,1]){
+          const ex=s*0.5+side*33;
+          g.fillStyle='#f8f5f6'; g.beginPath(); g.ellipse(ex,ey,14,9,0,0,Math.PI*2); g.fill();
+          const ig=g.createRadialGradient(ex,ey+1,2,ex,ey,9);
+          ig.addColorStop(0,irisCol); ig.addColorStop(0.75,'#152238'); ig.addColorStop(1,'#090d16');
+          g.fillStyle=ig; g.beginPath(); g.arc(ex,ey,8.8,0,Math.PI*2); g.fill();
+          g.fillStyle='#060914'; g.beginPath(); g.arc(ex,ey,3.6,0,Math.PI*2); g.fill();
+          g.fillStyle='#ffffff'; g.beginPath(); g.arc(ex-2.8,ey-2.8,2.2,0,Math.PI*2); g.fill();
+          g.strokeStyle='rgba(95,60,60,0.45)'; g.lineWidth=1.4;
+          g.beginPath(); g.moveTo(ex-13,ey-6); g.quadraticCurveTo(ex,ey-14,ex+14,ey-5); g.stroke();
+          g.strokeStyle='#121722'; g.lineWidth=2.8;
+          g.beginPath(); g.moveTo(ex-15,ey+1); g.quadraticCurveTo(ex,ey-11,ex+15,ey); g.stroke();
+          g.strokeStyle='#2a3245'; g.lineWidth=2.2;
+          g.beginPath(); g.moveTo(ex-15,ey-17); g.quadraticCurveTo(ex,ey-21,ex+15,ey-15); g.stroke();
+        }
+        if (scar){ g.strokeStyle='#882a2a'; g.lineWidth=4; g.beginPath(); g.moveTo(s*0.5-46,s*0.43); g.lineTo(s*0.5-22,s*0.62); g.stroke(); }
+        g.fillStyle='#9e4d53'; g.beginPath(); g.ellipse(s*0.5, s*0.635, 15, 5.2, 0, 0, Math.PI*2); g.fill();
+        g.strokeStyle='rgba(90,30,36,0.5)'; g.lineWidth=1.5;
+        g.beginPath(); g.moveTo(s*0.5-13, s*0.634); g.quadraticCurveTo(s*0.5, s*0.638, s*0.5+13, s*0.634); g.stroke();
       });
       tex.faceCyan  = makeFace('#38bdf8', false);
       tex.faceAmber = makeFace('#f59e0b', false);
       tex.faceScar  = makeFace('#ef4444', true);
+      tex.cloth = mkTex(256, (g,s)=>{
+        g.fillStyle='#dce2ec'; g.fillRect(0,0,s,s);
+        g.strokeStyle='rgba(0,0,0,0.09)'; g.lineWidth=1;
+        for(let k=0;k<s;k+=4){ g.beginPath(); g.moveTo(k,0); g.lineTo(k,s); g.stroke(); g.beginPath(); g.moveTo(0,k); g.lineTo(s,k); g.stroke(); }
+      });
+      tex.hair = mkTex(256, (g,s)=>{
+        const hg=g.createLinearGradient(0,0,0,s); hg.addColorStop(0,'#0e1320'); hg.addColorStop(0.6,'#1e293b'); hg.addColorStop(1,'#3b4c6b');
+        g.fillStyle=hg; g.fillRect(0,0,s,s);
+        for(let x=0;x<s;x+=3){ g.strokeStyle=x%6===0?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.16)'; g.beginPath(); g.moveTo(x,0); g.lineTo(x+2,s); g.stroke(); }
+      });
+      tex.shadow = mkTex(128, (g,s)=>{
+        const sg=g.createRadialGradient(s*0.5,s*0.5,4,s*0.5,s*0.5,s*0.48);
+        sg.addColorStop(0,'rgba(2,4,10,0.62)'); sg.addColorStop(0.6,'rgba(2,4,10,0.24)'); sg.addColorStop(1,'rgba(2,4,10,0)');
+        g.fillStyle=sg; g.fillRect(0,0,s,s);
+      });
 
       const mkMesh = (p,n,u,idx) => {
         const mkB = (t,a,T)=>{const b=gl.createBuffer(); gl.bindBuffer(t,b); gl.bufferData(t,new T(a),gl.STATIC_DRAW); return b;};
@@ -474,6 +529,35 @@
         for (let i=0;i<segs;i++) idx.push(tc, ts+i, ts+i+1);
         cylMesh = mkMesh(p,n,u,idx);
       }
+
+      // Smooth-normal anatomical loft helper
+      const mkLoft = (rings, segs=22) => {
+        const p=[], n=[], u=[], idx=[], rPts=[];
+        for (let ri=0;ri<rings.length;ri++){
+          const [rx,rz,y,zo=0]=rings[ri], pts=[];
+          for (let i=0;i<=segs;i++){ const a=(i/segs)*Math.PI*2; pts.push([Math.cos(a)*rx, y, Math.sin(a)*rz+zo]); }
+          rPts.push(pts);
+        }
+        for (let ri=0;ri<rings.length;ri++){
+          const vc=1-ri/(rings.length-1), rp=rPts[Math.max(0,ri-1)], rn=rPts[Math.min(rings.length-1,ri+1)];
+          for (let i=0;i<=segs;i++){
+            const [px,py,pz]=rPts[ri][i], ip=(i===0?segs-1:i-1), ix=(i===segs?1:i+1);
+            const ux=rPts[ri][ix][0]-rPts[ri][ip][0], uy=rPts[ri][ix][1]-rPts[ri][ip][1], uz=rPts[ri][ix][2]-rPts[ri][ip][2];
+            const vx=rn[i][0]-rp[i][0], vy=rn[i][1]-rp[i][1], vz=rn[i][2]-rp[i][2];
+            const nx=vy*uz-vz*uy, ny=vz*ux-vx*uz, nz=vx*uy-vy*ux, nl=Math.hypot(nx,ny,nz)||1;
+            p.push(px,py,pz); n.push(nx/nl,ny/nl,nz/nl); u.push(i/segs,vc);
+          }
+        }
+        const st=segs+1;
+        for (let r=0;r<rings.length-1;r++) for (let i=0;i<segs;i++){ const a=r*st+i, b=a+st; idx.push(a,b,a+1,b,b+1,a+1); }
+        return mkMesh(p,n,u,idx);
+      };
+      femTorsoMesh  = mkLoft([[0.155,0.108,-0.25,-0.01],[0.104,0.080,-0.06,0.005],[0.144,0.118,0.14,0.015],[0.148,0.098,0.23,0],[0.044,0.044,0.34,0]]);
+      femLegMesh    = mkLoft([[0.076,0.080,0.42,0],[0.060,0.064,0.22,0.018],[0.043,0.045,0,0.012],[0.047,0.052,-0.16,-0.02],[0.028,0.030,-0.40,0]]);
+      femSkirtMesh  = mkLoft([[0.28,0.22,-0.32,0],[0.20,0.15,-0.12,0],[0.12,0.09,0.08,0]]);
+      maleTorsoMesh = mkLoft([[0.150,0.108,-0.26,0],[0.144,0.104,-0.08,0.005],[0.184,0.130,0.12,0.018],[0.202,0.124,0.24,0.005],[0.062,0.060,0.32,0]]);
+      maleLegMesh   = mkLoft([[0.086,0.088,0.42,0],[0.070,0.073,0.22,0.018],[0.052,0.054,0,0.01],[0.056,0.060,-0.15,-0.02],[0.037,0.040,-0.40,0]]);
+      humanArmMesh  = mkLoft([[0.044,0.044,0.32,0],[0.035,0.036,0.16,0.004],[0.029,0.030,0.01,-0.006],[0.032,0.030,-0.10,0.012],[0.021,0.018,-0.28,0.024]]);
       return true;
     }
 
@@ -485,65 +569,94 @@
       const xa=[br[0]*cr+bu[0]*sr, br[1]*cr+bu[1]*sr, br[2]*cr+bu[2]*sr], ya=[bu[0]*cr-br[0]*sr, bu[1]*cr-br[1]*sr, bu[2]*cr-br[2]*sr];
       return new Float32Array([xa[0],ya[0],za[0],0, xa[1],ya[1],za[1],0, xa[2],ya[2],za[2],0, -(xa[0]*px+xa[1]*py+xa[2]*pz), -(ya[0]*px+ya[1]*py+ya[2]*pz), -(za[0]*px+za[1]*py+za[2]*pz), 1]);
     }
-    function mat4M(tx, ty, tz, ry, sx, sy, sz){
-      const c=Math.cos(ry), s=Math.sin(ry);
-      return new Float32Array([c*sx,0,-s*sx,0, 0,sy,0,0, s*sz,0,c*sz,0, tx,ty,tz,1]);
+    function mat4M(tx, ty, tz, ry, sx, sy, sz, rx = 0, rz = 0){
+      const cx=Math.cos(rx), srx=Math.sin(rx), cy=Math.cos(ry), sry=Math.sin(ry), cz=Math.cos(rz), srz=Math.sin(rz);
+      return new Float32Array([
+        (cy*cz+sry*srx*srz)*sx, (cx*srz)*sx, (-sry*cz+cy*srx*srz)*sx, 0,
+        (-cy*srz+sry*srx*cz)*sy,(cx*cz)*sy,  (sry*srz+cy*srx*cz)*sy,  0,
+        (sry*cx)*sz,            (-srx)*sz,   (cy*cx)*sz,              0,
+        tx, ty, tz, 1
+      ]);
     }
 
-    function drawGeom(mesh, tx, ty, tz, sx, sy, sz, tint, em = 0, tId = tex.white, uvS = [1,1], ry = 0, sp = 24.0, ss = 0.28, wet = 0.0) {
+    function drawGeom(mesh, tx, ty, tz, sx, sy, sz, tint, em = 0, tId = tex.white, uvS = [1,1], ry = 0, sp = 24.0, ss = 0.28, wet = 0.0, sss = 0.0, rx = 0, rz = 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos); gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv); gl.enableVertexAttribArray(loc.aUV); gl.vertexAttribPointer(loc.aUV,2,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idx);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tId); gl.uniform1i(loc.uTex,0);
-      gl.uniformMatrix4fv(loc.uModel, false, mat4M(tx, ty, tz, ry, sx, sy, sz));
+      gl.uniformMatrix4fv(loc.uModel, false, mat4M(tx, ty, tz, ry, sx, sy, sz, rx, rz));
       gl.uniform3fv(loc.uTint, tint); gl.uniform1f(loc.uEmissive, em); gl.uniform2fv(loc.uUVScale, uvS);
-      gl.uniform1f(loc.uSpecPow, sp); gl.uniform1f(loc.uSpecStr, ss); gl.uniform1f(loc.uWetness, wet); gl.uniform1f(loc.uIsSky, 0.0);
+      gl.uniform1f(loc.uSpecPow, sp); gl.uniform1f(loc.uSpecStr, ss); gl.uniform1f(loc.uWetness, wet); gl.uniform1f(loc.uSkinSSS, sss); gl.uniform1f(loc.uIsSky, 0.0);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
-    const drawBox = (tx, ty, tz, sx, sy, sz, tint, em=0, tId=tex.white, uvS=[1,1], ry=0, sp=24, ss=0.25, wet=0) =>
-      drawGeom(boxMesh, tx, ty, tz, sx, sy, sz, tint, em, tId, uvS, ry, sp, ss, wet);
-    const drawSphere = (tx, ty, tz, sx, sy, sz, tint, em=0, tId=tex.white, uvS=[1,1], ry=0, sp=32, ss=0.35) =>
-      drawGeom(sphereMesh, tx, ty, tz, sx, sy, sz, tint, em, tId, uvS, ry, sp, ss, 0);
-    const drawCyl = (tx, ty, tz, sx, sy, sz, tint, em=0, tId=tex.white, uvS=[1,1], ry=0, sp=28, ss=0.35) =>
-      drawGeom(cylMesh, tx, ty, tz, sx, sy, sz, tint, em, tId, uvS, ry, sp, ss, 0);
+    const drawBox = (tx, ty, tz, sx, sy, sz, tint, em=0, tId=tex.white, uvS=[1,1], ry=0, sp=24, ss=0.25, wet=0, sss=0, rx=0, rz=0) =>
+      drawGeom(boxMesh, tx, ty, tz, sx, sy, sz, tint, em, tId, uvS, ry, sp, ss, wet, sss, rx, rz);
+    const drawSphere = (tx, ty, tz, sx, sy, sz, tint, em=0, tId=tex.white, uvS=[1,1], ry=0, sp=32, ss=0.35, sss=0, rx=0, rz=0) =>
+      drawGeom(sphereMesh, tx, ty, tz, sx, sy, sz, tint, em, tId, uvS, ry, sp, ss, 0, sss, rx, rz);
+    const drawCyl = (tx, ty, tz, sx, sy, sz, tint, em=0, tId=tex.white, uvS=[1,1], ry=0, sp=28, ss=0.35, sss=0, rx=0, rz=0) =>
+      drawGeom(cylMesh, tx, ty, tz, sx, sy, sz, tint, em, tId, uvS, ry, sp, ss, 0, sss, rx, rz);
 
-    function drawHumanNPC(nx, nz, yaw, coatCol, trimCol, skinCol, faceTex, hairCol, walkPhase, t) {
+    function drawHumanNPC(nx, nz, yaw, coatCol, trimCol, skinCol, faceTex, hairCol, walkPhase, t, isFemale = false) {
       const cy = Math.cos(yaw), sy = Math.sin(yaw);
-      const bob = Math.abs(Math.sin(walkPhase)) * 0.025 + Math.sin(t * 2.1 + nx) * 0.012;
-      const stride = Math.sin(walkPhase) * 0.14;
+      const bob = Math.abs(Math.sin(walkPhase)) * 0.025 + Math.sin(t * 2.1 + nx) * 0.010;
+      const stride = Math.sin(walkPhase) * 0.22;
       const locP = (lx, ly, lz) => [nx + lx*cy + lz*sy, ly + bob, nz - lx*sy + lz*cy];
 
-      // Articulated legs + boots
+      // Soft ground contact shadow
+      drawBox(nx, 0.02, nz, 1.05, 0.01, 1.05, [1,1,1], 0, tex.shadow, [1,1], 0, 8, 0.0, 0.0);
+
+      // Anatomical Legs + Boots/Heels
+      const legMesh = isFemale ? femLegMesh : maleLegMesh;
+      const legOff = isFemale ? 0.082 : 0.098;
       for (const side of [-1, 1]) {
-        const [lx, ly, lz] = locP(side * 0.10, 0.42, side * stride);
-        drawCyl(lx, ly, lz, 0.13, 0.84, 0.14, [0.11, 0.13, 0.18], 0, tex.white, [1,1], yaw, 18, 0.18);
-        const [fx, fy, fz] = locP(side * 0.10, 0.07, side * stride + 0.03);
-        drawBox(fx, fy, fz, 0.14, 0.14, 0.24, [0.06, 0.07, 0.10], 0, tex.white, [1,1], yaw, 36, 0.4);
+        const [lx, ly, lz] = locP(side * legOff, 0.48, 0);
+        drawGeom(legMesh, lx, ly, lz, 1, 1, 1, isFemale ? skinCol : [0.11, 0.13, 0.18], 0, isFemale ? tex.white : tex.cloth, [1,1], yaw, 20, 0.24, 0, isFemale ? 0.78 : 0.0, side * stride, 0);
+        const [fx, fy, fz] = locP(side * legOff, 0.05, side * stride * 0.55 + 0.03);
+        drawBox(fx, fy, fz, isFemale ? 0.085 : 0.105, 0.09, isFemale ? 0.18 : 0.23, [0.06, 0.07, 0.10], 0, tex.white, [1,1], yaw, 42, 0.45);
       }
-      // Pelvis + sculpted jacket torso + glowing faction chest emblem
-      const [px, py, pz] = locP(0, 0.86, 0);
-      drawCyl(px, py, pz, 0.30, 0.18, 0.22, coatCol, 0, tex.white, [1,1], yaw);
-      const [tx, ty, tz] = locP(0, 1.18, 0);
-      drawCyl(tx, ty, tz, 0.36, 0.48, 0.24, coatCol, 0, tex.white, [1,1], yaw, 28, 0.35);
-      const [ex, ey, ez] = locP(0, 1.22, 0.125);
-      drawBox(ex, ey, ez, 0.16, 0.24, 0.03, trimCol, 0.85, tex.white, [1,1], yaw);
-      // Shoulders, arms & hands
+
+      // Sculpted Torso + Belt + Faction Chest Trim + Skirt (if female)
+      const [tx, ty, tz] = locP(0, 1.13, 0);
+      drawGeom(isFemale ? femTorsoMesh : maleTorsoMesh, tx, ty, tz, 1, 1, 1, coatCol, 0, tex.cloth, [1,1], yaw, 24, 0.28);
+      if (isFemale) {
+        const [skx, sky, skz] = locP(0, 0.74, 0);
+        drawGeom(femSkirtMesh, skx, sky, skz, 1, 1, 1, [coatCol[0]*0.7, coatCol[1]*0.7, coatCol[2]*0.7], 0, tex.cloth, [1,1], yaw, 26, 0.30);
+      } else {
+        const [bx, by, bz] = locP(0, 0.92, 0);
+        drawCyl(bx, by, bz, 0.29, 0.06, 0.21, [0.10, 0.11, 0.14], 0, tex.white, [1,1], yaw, 48, 0.45);
+      }
+      const [ex, ey, ez] = locP(0, 1.22, 0.128);
+      drawBox(ex, ey, ez, 0.12, 0.22, 0.025, trimCol, 0.75, tex.white, [1,1], yaw);
+
+      // Sculpted Arms + Bare SSS Hands
       for (const side of [-1, 1]) {
-        const [sx, shy, sz] = locP(side * 0.22, 1.38, 0);
-        drawSphere(sx, shy, sz, 0.14, 0.14, 0.14, coatCol, 0, tex.white, [1,1], yaw);
-        const [ax, ay, az] = locP(side * 0.23, 1.10, -side * stride * 0.7);
-        drawCyl(ax, ay, az, 0.10, 0.46, 0.10, coatCol, 0, tex.white, [1,1], yaw);
-        const [hx, hy, hz] = locP(side * 0.23, 0.84, -side * stride * 0.7);
-        drawSphere(hx, hy, hz, 0.085, 0.09, 0.085, skinCol, 0, tex.white, [1,1], yaw);
+        const armX = isFemale ? side * 0.17 : side * 0.215;
+        const [ax, ay, az] = locP(armX, 1.11, 0);
+        drawGeom(humanArmMesh, ax, ay, az, isFemale ? 0.95 : 1.12, 1.0, isFemale ? 0.95 : 1.12, coatCol, 0, tex.cloth, [1,1], yaw, 22, 0.26, 0, 0, -side * stride * 0.7, side * 0.10);
+        const [hx, hy, hz] = locP(armX + side * 0.03, 0.80, -side * stride * 0.35 + 0.03);
+        drawSphere(hx, hy, hz, 0.048, 0.068, 0.044, skinCol, 0, tex.white, [1,1], yaw, 20, 0.25, 0.80);
       }
-      // Neck, expressive sculpted head & hair crown
-      const [nkx, nky, nkz] = locP(0, 1.46, 0);
-      drawCyl(nkx, nky, nkz, 0.10, 0.12, 0.10, skinCol, 0, tex.white, [1,1], yaw);
-      const [hdx, hdy, hdz] = locP(0, 1.61, 0.01);
-      drawSphere(hdx, hdy, hdz, 0.21, 0.24, 0.22, [1,1,1], 0, faceTex, [1,1], yaw, 20, 0.22);
-      const [hrx, hry, hrz] = locP(0, 1.66, -0.02);
-      drawSphere(hrx, hry, hrz, 0.23, 0.22, 0.23, hairCol, 0, tex.white, [1,1], yaw, 32, 0.45);
+
+      // Neck, Sculpted Head (512px Face + 3D Nose + Ears + Silky Hair + Side Bangs)
+      const [nkx, nky, nkz] = locP(0, 1.44, 0);
+      drawCyl(nkx, nky, nkz, isFemale ? 0.085 : 0.11, 0.10, isFemale ? 0.085 : 0.11, skinCol, 0, tex.white, [1,1], yaw, 20, 0.22, 0.80);
+      const [hdx, hdy, hdz] = locP(0, 1.60, 0.01);
+      drawSphere(hdx, hdy, hdz, isFemale ? 0.165 : 0.18, isFemale ? 0.215 : 0.225, isFemale ? 0.19 : 0.205, [1,1,1], 0, faceTex, [1,1], yaw, 18, 0.22, 0.85);
+      const [nsx, nsy, nsz] = locP(0, 1.588, 0.108);
+      drawSphere(nsx, nsy, nsz, 0.022, 0.040, 0.030, skinCol, 0, tex.white, [1,1], yaw, 20, 0.22, 0.85, 0.22);
+      for (const side of [-1, 1]) {
+        const [erx, ery, erz] = locP(side * 0.084, 1.59, 0.005);
+        drawSphere(erx, ery, erz, 0.022, 0.045, 0.028, skinCol, 0, tex.white, [1,1], yaw, 18, 0.22, 0.82);
+      }
+      const [hrx, hry, hrz] = locP(0, 1.635, -0.018);
+      drawSphere(hrx, hry, hrz, isFemale ? 0.185 : 0.196, isFemale ? 0.205 : 0.195, 0.215, hairCol, 0, tex.hair, [1,1], yaw, 38, 0.42);
+      if (isFemale) {
+        for (const side of [-1, 1]) {
+          const [bx, by, bz] = locP(side * 0.085, 1.48, 0.04);
+          drawCyl(bx, by, bz, 0.042, 0.30, 0.040, hairCol, 0, tex.hair, [1,1], yaw, 38, 0.4, 0, 0.08, -side * 0.12);
+        }
+      }
     }
 
     function renderCity() {
@@ -593,14 +706,22 @@
         drawBox(trainX + cOff, 8.70, 4.0, 3.6, 0.42, 1.90, [0.38, 0.88, 1.0], 1.35);
       }
 
-      // Animated Patrol / Avenue Cruisers (North & South lanes)
+      // Animated Patrol / Avenue Cruisers with Ground Shadows (North & South lanes)
       const car1Z = ((t * 6.8) % 64) - 32, car2Z = 32 - ((t * 5.4) % 64);
       for (const [cx, cz, dir] of [[-3.4, car1Z, 1], [3.4, car2Z, -1]]) {
+        drawBox(cx, 0.02, cz, 2.2, 0.01, 4.1, [1,1,1], 0, tex.shadow, [1,1], 0, 8, 0.0, 0.0);
         drawBox(cx, 0.42, cz, 1.75, 0.55, 3.6, [0.11, 0.14, 0.20], 0, tex.white, [1,1], 0, 64, 0.75);
         drawBox(cx, 0.82, cz - dir * 0.15, 1.45, 0.42, 1.8, [0.18, 0.25, 0.36], 0, tex.glass, [1,1], 0, 72, 0.85);
         drawBox(cx, 0.40, cz + dir * 1.82, 1.4, 0.14, 0.08, [0.75, 0.94, 1.0], 1.6);
         drawBox(cx, 0.40, cz - dir * 1.82, 1.4, 0.14, 0.08, [1.0, 0.18, 0.22], 1.5);
         drawBox(cx, 1.06, cz - dir * 0.15, 0.85, 0.09, 0.24, Math.sin(t * 10) > 0 ? [0.25,0.65,1.0] : [1.0,0.2,0.25], 1.6);
+      }
+
+      // Street Planter Trees & Corner Bollards
+      for (const [tx, tz] of [[-7.2, 11.5], [-7.2, 21.5], [7.2, -5.5], [7.2, 5.5]]) {
+        drawBox(tx, 0.35, tz, 1.25, 0.42, 1.25, [0.24, 0.28, 0.34], 0, tex.sidewalk, [1,1]);
+        drawCyl(tx, 1.35, tz, 0.22, 1.9, 0.22, [0.28, 0.20, 0.14]);
+        drawSphere(tx, 2.55, tz, 1.55, 1.35, 1.55, [0.12, 0.28, 0.18], 0, tex.cloth, [2,2], 0, 12, 0.15);
       }
 
       // Distant Cyberpunk Skyline Silhouettes outside play arena
@@ -670,20 +791,21 @@
         drawSphere(lx + (lx < 0 ? 0.62 : -0.62), 4.38, lz, 0.36, 0.16, 0.26, [1.0, 0.80, 0.44], 1.8);
       }
 
-      // Articulated 3D Human NPCs + Hostile Rogue Cultivator + Heat Patrol
-      drawHumanNPC(11.5, 0.0,  -Math.PI*0.5, [0.18,0.28,0.58], [1.0,0.28,0.72], [0.94,0.78,0.72], tex.faceCyan,  [0.14,0.16,0.24], 0, t);
-      drawHumanNPC(-11.5, 16.5, Math.PI*0.5, [0.20,0.26,0.38], [0.25,0.85,1.0], [0.92,0.76,0.68], tex.faceCyan,  [0.18,0.14,0.12], 0, t);
-      drawHumanNPC(12.0, 16.0, -Math.PI*0.5, [0.12,0.14,0.22], [0.30,0.78,1.0], [0.90,0.74,0.68], tex.faceCyan,  [0.08,0.10,0.15], 0, t);
-      drawHumanNPC(-13.0,-15.5, Math.PI*0.5, [0.34,0.16,0.14], [1.0,0.65,0.22], [0.88,0.70,0.64], tex.faceAmber, [0.16,0.12,0.10], 0, t);
+      // Articulated 3D Human NPCs (Smooth-Normal Loft + SSS Skin + 3D Facial Features)
+      const npcYaw = (nx, nz, baseY) => Math.hypot(p.x - nx, p.z - nz) < 8.5 ? Math.atan2(p.x - nx, p.z - nz) : baseY;
+      drawHumanNPC(11.5, 0.0,  npcYaw(11.5, 0.0, -Math.PI*0.5), [0.18,0.28,0.58], [1.0,0.28,0.72], [0.95,0.82,0.76], tex.faceCyan,  [0.14,0.16,0.24], 0, t, true);
+      drawHumanNPC(-11.5, 16.5, npcYaw(-11.5, 16.5, Math.PI*0.5), [0.20,0.26,0.38], [0.25,0.85,1.0], [0.92,0.76,0.68], tex.faceCyan,  [0.18,0.14,0.12], 0, t, false);
+      drawHumanNPC(12.0, 16.0, npcYaw(12.0, 16.0, -Math.PI*0.5), [0.12,0.14,0.22], [0.30,0.78,1.0], [0.90,0.74,0.68], tex.faceCyan,  [0.08,0.10,0.15], 0, t, false);
+      drawHumanNPC(-13.0,-15.5, npcYaw(-13.0, -15.5, Math.PI*0.5), [0.34,0.16,0.14], [1.0,0.65,0.22], [0.88,0.70,0.64], tex.faceAmber, [0.16,0.12,0.10], 0, t, false);
 
       if (state.rogue.alive) {
         const rc = state.rogue.staggerTimer > 0 ? [0.95, 0.72, 0.18] : [0.46, 0.10, 0.16];
         const rYaw = Math.atan2(p.x - state.rogue.x, p.z - state.rogue.z);
-        drawHumanNPC(state.rogue.x, state.rogue.z, rYaw, rc, [1.0, 0.25, 0.25], [0.86, 0.68, 0.62], tex.faceScar, [0.10, 0.08, 0.10], t * 2.5, t);
+        drawHumanNPC(state.rogue.x, state.rogue.z, rYaw, rc, [1.0, 0.25, 0.25], [0.86, 0.68, 0.62], tex.faceScar, [0.10, 0.08, 0.10], t * 2.5, t, false);
       }
       if (p.heat >= 25) {
         const pYaw = state.patrol.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        drawHumanNPC(state.patrol.x, state.patrol.z, pYaw, [0.12, 0.18, 0.34], [1.0, 0.2, 0.25], [0.90, 0.74, 0.68], tex.faceCyan, [0.08, 0.09, 0.12], t * 4.5, t);
+        drawHumanNPC(state.patrol.x, state.patrol.z, pYaw, [0.12, 0.18, 0.34], [1.0, 0.2, 0.25], [0.90, 0.74, 0.68], tex.faceCyan, [0.08, 0.09, 0.12], t * 4.5, t, false);
       }
     }
 

@@ -347,6 +347,7 @@
       uniform vec3 uTint;
       uniform float uEmissive;
       uniform float uSpecPow;
+      uniform float uSkinSSS;
       uniform vec2 uUVScale;
 
       vec3 calcLight(vec3 lPos, vec3 lCol, float radius, vec3 N, vec3 V, vec3 baseCol) {
@@ -355,10 +356,12 @@
         L /= max(dist, 0.001);
         float atten = clamp(1.0 - dist / radius, 0.0, 1.0);
         atten = atten * atten;
-        float diff = max(dot(N, L), 0.0);
+        float ndl = dot(N, L);
+        float diff = mix(max(ndl, 0.0), clamp((ndl + 0.45) / 1.45, 0.0, 1.0), uSkinSSS);
+        float sssGlow = pow(clamp(1.0 - abs(ndl), 0.0, 1.0), 2.2) * 0.22 * uSkinSSS;
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), uSpecPow) * 0.35;
-        return (baseCol * diff + vec3(spec)) * lCol * atten;
+        float spec = pow(max(dot(N, H), 0.0), uSpecPow) * mix(0.35, 0.24, uSkinSSS);
+        return (baseCol * diff + baseCol * vec3(1.0, 0.42, 0.34) * sssGlow + vec3(spec)) * lCol * atten;
       }
 
       vec3 aces(vec3 x) {
@@ -408,7 +411,7 @@
         aPos: gl.getAttribLocation(prog, 'aPos'), aNorm: gl.getAttribLocation(prog, 'aNorm'), aUV: gl.getAttribLocation(prog, 'aUV'),
         uProj: gl.getUniformLocation(prog, 'uProj'), uView: gl.getUniformLocation(prog, 'uView'), uModel: gl.getUniformLocation(prog, 'uModel'),
         uTex: gl.getUniformLocation(prog, 'uTex'), uCamPos: gl.getUniformLocation(prog, 'uCamPos'), uTint: gl.getUniformLocation(prog, 'uTint'),
-        uEmissive: gl.getUniformLocation(prog, 'uEmissive'), uSpecPow: gl.getUniformLocation(prog, 'uSpecPow'), uUVScale: gl.getUniformLocation(prog, 'uUVScale')
+        uEmissive: gl.getUniformLocation(prog, 'uEmissive'), uSpecPow: gl.getUniformLocation(prog, 'uSpecPow'), uSkinSSS: gl.getUniformLocation(prog, 'uSkinSSS'), uUVScale: gl.getUniformLocation(prog, 'uUVScale')
       };
 
       gl.enable(gl.DEPTH_TEST);
@@ -435,23 +438,37 @@
 
     function makeHumanFaceTex(irisOuter, irisInner, lipCol, hasPendant, hasMonocle, hasScar) {
       return makeTex(512, (g, s) => {
-        const sk = g.createRadialGradient(s*0.5, s*0.48, 20, s*0.5, s*0.5, s*0.45);
-        sk.addColorStop(0, hasScar ? '#e8c4b8' : '#fcece7');
-        sk.addColorStop(0.6, hasScar ? '#d4a696' : '#f1d4cd');
-        sk.addColorStop(1, hasScar ? '#a97b6c' : '#cba7a0');
+        const sk = g.createRadialGradient(s*0.5, s*0.48, 18, s*0.5, s*0.5, s*0.46);
+        sk.addColorStop(0, hasScar ? '#e8c2b4' : '#fdeee9');
+        sk.addColorStop(0.55, hasScar ? '#d1a08f' : '#efd0c7');
+        sk.addColorStop(0.85, hasScar ? '#b48070' : '#d5ada4');
+        sk.addColorStop(1, hasScar ? '#8e6054' : '#b28880');
         g.fillStyle = sk; g.fillRect(0, 0, s, s);
+
+        // Subtle skin micro-grain + cheekbone/nose-bridge contour
+        for (let i = 0; i < 900; i++) {
+          g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.018)' : 'rgba(140,80,70,0.02)';
+          g.fillRect(Math.random()*s, Math.random()*s, 2, 2);
+        }
+        const nb = g.createLinearGradient(s*0.48, s*0.44, s*0.52, s*0.57);
+        nb.addColorStop(0, 'rgba(255,248,245,0.32)'); nb.addColorStop(1, 'rgba(210,150,140,0.18)');
+        g.fillStyle = nb; g.beginPath(); g.ellipse(s*0.5, s*0.525, 5.5, 22, 0, 0, Math.PI*2); g.fill();
+        for (const side of [-1, 1]) {
+          const nx = s*0.5 + side*6.5, ny = s*0.572;
+          g.fillStyle = 'rgba(110,55,50,0.36)'; g.beginPath(); g.ellipse(nx, ny, 3.2, 2.0, side*0.3, 0, Math.PI*2); g.fill();
+        }
 
         if (!hasScar) {
           for (const side of [-1, 1]) {
-            const bx = s*0.5 + side*46, by = s*0.54;
-            const bl = g.createRadialGradient(bx, by, 2, bx, by, 32);
-            bl.addColorStop(0, 'rgba(235,128,140,0.34)'); bl.addColorStop(1, 'rgba(235,128,140,0)');
-            g.fillStyle = bl; g.beginPath(); g.arc(bx, by, 32, 0, Math.PI*2); g.fill();
+            const bx = s*0.5 + side*45, by = s*0.545;
+            const bl = g.createRadialGradient(bx, by, 2, bx, by, 30);
+            bl.addColorStop(0, 'rgba(232,122,135,0.32)'); bl.addColorStop(1, 'rgba(232,122,135,0)');
+            g.fillStyle = bl; g.beginPath(); g.arc(bx, by, 30, 0, Math.PI*2); g.fill();
           }
         }
 
         if (hasPendant) {
-          const px = s*0.5, py = s*0.38;
+          const px = s*0.5, py = s*0.37;
           g.fillStyle = '#dce9ff'; g.strokeStyle = '#6ba8ff'; g.lineWidth = 2;
           g.beginPath(); g.moveTo(px, py-16); g.quadraticCurveTo(px+6, py+2, px, py+14); g.quadraticCurveTo(px-6, py+2, px, py-16);
           g.fill(); g.stroke();
@@ -460,31 +477,52 @@
 
         const eyeY = s*0.47;
         for (const side of [-1, 1]) {
-          const ex = s*0.5 + side*34;
-          g.fillStyle = '#fbf8f9'; g.beginPath(); g.ellipse(ex, eyeY, 15, 10, 0, 0, Math.PI*2); g.fill();
-          const ig = g.createRadialGradient(ex, eyeY+1, 2, ex, eyeY, 10);
-          ig.addColorStop(0, irisInner); ig.addColorStop(0.6, irisOuter); ig.addColorStop(1, '#bce3ff');
-          g.fillStyle = ig; g.beginPath(); g.arc(ex, eyeY, 9.4, 0, Math.PI*2); g.fill();
-          g.fillStyle = '#070b1a'; g.beginPath(); g.arc(ex, eyeY, 4.0, 0, Math.PI*2); g.fill();
-          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex-3.2, eyeY-3.2, 2.6, 0, Math.PI*2); g.fill();
+          const ex = s*0.5 + side*33;
+          // Soft socket shadow + sclera gradient
+          const sks = g.createRadialGradient(ex, eyeY-2, 4, ex, eyeY, 22);
+          sks.addColorStop(0, 'rgba(110,72,72,0.22)'); sks.addColorStop(1, 'rgba(110,72,72,0)');
+          g.fillStyle = sks; g.beginPath(); g.arc(ex, eyeY, 22, 0, Math.PI*2); g.fill();
 
-          g.strokeStyle = '#141926'; g.lineWidth = 3;
-          g.beginPath(); g.moveTo(ex-16, eyeY+1); g.quadraticCurveTo(ex, eyeY-12, ex+17, eyeY); g.stroke();
-          g.strokeStyle = '#2b3347'; g.lineWidth = 2.4;
+          g.fillStyle = '#f8f5f6'; g.beginPath(); g.ellipse(ex, eyeY, 14.5, 9.2, 0, 0, Math.PI*2); g.fill();
+          const ig = g.createRadialGradient(ex, eyeY+1, 2, ex, eyeY, 9.2);
+          ig.addColorStop(0, irisInner); ig.addColorStop(0.65, irisOuter); ig.addColorStop(0.88, '#10182a'); ig.addColorStop(1, '#090d16');
+          g.fillStyle = ig; g.beginPath(); g.arc(ex, eyeY, 9.0, 0, Math.PI*2); g.fill();
+          // Radial iris striations
+          g.strokeStyle = 'rgba(220,240,255,0.22)'; g.lineWidth = 0.8;
+          for (let a = 0; a < 12; a++) {
+            const ang = (a / 12) * Math.PI * 2;
+            g.beginPath(); g.moveTo(ex + Math.cos(ang)*3.5, eyeY + Math.sin(ang)*3.5);
+            g.lineTo(ex + Math.cos(ang)*8.2, eyeY + Math.sin(ang)*8.2); g.stroke();
+          }
+          g.fillStyle = '#060914'; g.beginPath(); g.arc(ex, eyeY, 3.8, 0, Math.PI*2); g.fill();
+          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex-3.0, eyeY-3.0, 2.3, 0, Math.PI*2); g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.65)'; g.beginPath(); g.arc(ex+2.8, eyeY+2.4, 1.1, 0, Math.PI*2); g.fill();
+
+          // Eyelid fold & upper/lower lashes
+          g.strokeStyle = 'rgba(95,60,60,0.45)'; g.lineWidth = 1.4;
+          g.beginPath(); g.moveTo(ex-14, eyeY-6); g.quadraticCurveTo(ex, eyeY-15, ex+15, eyeY-5); g.stroke();
+          g.strokeStyle = '#121722'; g.lineWidth = 3.0;
+          g.beginPath(); g.moveTo(ex-15, eyeY+1); g.quadraticCurveTo(ex, eyeY-11.5, ex+16, eyeY); g.stroke();
+          g.strokeStyle = '#2b3347'; g.lineWidth = 2.3;
           g.beginPath(); g.moveTo(ex-15, eyeY-17); g.quadraticCurveTo(ex, eyeY-22, ex+16, eyeY-15); g.stroke();
         }
 
         if (hasMonocle) {
           g.strokeStyle = '#38bdf8'; g.lineWidth = 4;
-          g.beginPath(); g.arc(s*0.5 + 34, eyeY, 20, 0, Math.PI*2); g.stroke();
+          g.beginPath(); g.arc(s*0.5 + 33, eyeY, 20, 0, Math.PI*2); g.stroke();
         }
         if (hasScar) {
           g.strokeStyle = '#8b3a3a'; g.lineWidth = 4;
           g.beginPath(); g.moveTo(s*0.5 - 48, s*0.44); g.lineTo(s*0.5 - 24, s*0.62); g.stroke();
         }
 
+        // Contoured Cupid's bow lips + central lip line shadow
         g.fillStyle = lipCol;
-        g.beginPath(); g.ellipse(s*0.5, s*0.635, 16, 5.8, 0, 0, Math.PI*2); g.fill();
+        g.beginPath(); g.ellipse(s*0.5, s*0.635, 15.5, 5.4, 0, 0, Math.PI*2); g.fill();
+        g.strokeStyle = 'rgba(95,30,36,0.52)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(s*0.5 - 14, s*0.634); g.quadraticCurveTo(s*0.5, s*0.638, s*0.5 + 14, s*0.634); g.stroke();
+        g.fillStyle = 'rgba(255,235,235,0.28)';
+        g.beginPath(); g.ellipse(s*0.5, s*0.642, 7.5, 1.8, 0, 0, Math.PI*2); g.fill();
       });
     }
 
@@ -526,10 +564,28 @@
         g.fillStyle = lg; g.fillRect(0, 0, s, s);
         g.fillStyle = '#d4af37'; g.fillRect(0, 36, s, 10); g.fillRect(0, s-46, s, 10);
       });
-      textures.hair = makeTex(256, (g, s) => {
+      textures.hair = makeTex(512, (g, s) => {
         const hg = g.createLinearGradient(0, 0, 0, s);
-        hg.addColorStop(0, '#0f1628'); hg.addColorStop(0.6, '#1a2a4a'); hg.addColorStop(1, '#4c73a8');
+        hg.addColorStop(0, '#0a1020'); hg.addColorStop(0.55, '#17284a'); hg.addColorStop(1, '#5882b8');
         g.fillStyle = hg; g.fillRect(0, 0, s, s);
+        for (let x = 0; x < s; x += 3) {
+          g.strokeStyle = (x % 6 === 0) ? 'rgba(180,220,255,0.10)' : 'rgba(5,8,18,0.18)';
+          g.lineWidth = 1.4;
+          g.beginPath(); g.moveTo(x, 0); g.lineTo(x + Math.sin(x)*3, s); g.stroke();
+        }
+      });
+      textures.cloth = makeTex(256, (g, s) => {
+        g.fillStyle = '#dce2ec'; g.fillRect(0, 0, s, s);
+        g.strokeStyle = 'rgba(0,0,0,0.08)'; g.lineWidth = 1;
+        for (let k = 0; k < s; k += 4) {
+          g.beginPath(); g.moveTo(k, 0); g.lineTo(k, s); g.stroke();
+          g.beginPath(); g.moveTo(0, k); g.lineTo(s, k); g.stroke();
+        }
+      });
+      textures.shadow = makeTex(128, (g, s) => {
+        const sg = g.createRadialGradient(s*0.5, s*0.5, 4, s*0.5, s*0.5, s*0.48);
+        sg.addColorStop(0, 'rgba(2,4,10,0.58)'); sg.addColorStop(0.6, 'rgba(2,4,10,0.24)'); sg.addColorStop(1, 'rgba(2,4,10,0)');
+        g.fillStyle = sg; g.fillRect(0, 0, s, s);
       });
       textures.vesperaFace = makeHumanFaceTex('#1b76f0', '#09245c', '#c85862', true, false, false);
       textures.kaelenFace  = makeHumanFaceTex('#f59e0b', '#78350f', '#9c6862', false, true, false);
@@ -603,16 +659,37 @@
       return uploadMesh(p, n, u, idx);
     }
 
-    function createLoftMesh(ringsSpec, segs = 22) {
-      // ringsSpec: [[rx, ry_depth, y, zOffset], ...]
+    function createLoftMesh(ringsSpec, segs = 26) {
+      // ringsSpec: [[rx, rz, y, zOffset], ...] with exact smooth slope normals
       const p = [], n = [], u = [], idx = [];
+      const ringPts = [];
       for (let rIdx = 0; rIdx < ringsSpec.length; rIdx++) {
         const [rx, rz, y, zOff = 0] = ringsSpec[rIdx];
-        const vCoord = 1 - rIdx / (ringsSpec.length - 1);
+        const pts = [];
         for (let i = 0; i <= segs; i++) {
-          const a = (i / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-          p.push(ca * rx, y, sa * rz + zOff);
-          n.push(ca, 0.08, sa);
+          const a = (i / segs) * Math.PI * 2;
+          pts.push([Math.cos(a) * rx, y, Math.sin(a) * rz + zOff, a]);
+        }
+        ringPts.push(pts);
+      }
+      for (let rIdx = 0; rIdx < ringsSpec.length; rIdx++) {
+        const vCoord = 1 - rIdx / (ringsSpec.length - 1);
+        const rPrev = ringPts[Math.max(0, rIdx - 1)];
+        const rNext = ringPts[Math.min(ringsSpec.length - 1, rIdx + 1)];
+        for (let i = 0; i <= segs; i++) {
+          const [px, py, pz] = ringPts[rIdx][i];
+          const iPrev = (i === 0 ? segs - 1 : i - 1);
+          const iNext = (i === segs ? 1 : i + 1);
+          const ux = ringPts[rIdx][iNext][0] - ringPts[rIdx][iPrev][0];
+          const uy = ringPts[rIdx][iNext][1] - ringPts[rIdx][iPrev][1];
+          const uz = ringPts[rIdx][iNext][2] - ringPts[rIdx][iPrev][2];
+          const vx = rNext[i][0] - rPrev[i][0];
+          const vy = rNext[i][1] - rPrev[i][1];
+          const vz = rNext[i][2] - rPrev[i][2];
+          let nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          p.push(px, py, pz);
+          n.push(nx / nl, ny / nl, nz / nl);
           u.push(i / segs, vCoord);
         }
       }
@@ -712,7 +789,7 @@
       ]);
     }
 
-    function drawMesh(mesh, modelMat, tex, tint = [1, 1, 1], emissive = 0.0, specPow = 24.0, uvScale = [1, 1]) {
+    function drawMesh(mesh, modelMat, tex, tint = [1, 1, 1], emissive = 0.0, specPow = 24.0, uvScale = [1, 1], skinSSS = 0.0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos); gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv); gl.enableVertexAttribArray(loc.aUV); gl.vertexAttribPointer(loc.aUV, 2, gl.FLOAT, false, 0, 0);
@@ -720,7 +797,7 @@
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(loc.uTex, 0); gl.uniformMatrix4fv(loc.uModel, false, modelMat);
       gl.uniform3fv(loc.uTint, tint); gl.uniform1f(loc.uEmissive, emissive);
-      gl.uniform1f(loc.uSpecPow, specPow); gl.uniform2fv(loc.uUVScale, uvScale);
+      gl.uniform1f(loc.uSpecPow, specPow); gl.uniform1f(loc.uSkinSSS, skinSSS); gl.uniform2fv(loc.uUVScale, uvScale);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
 
@@ -776,11 +853,19 @@
       bagM(-1.12, 0.56, 0.22, 0.56, meshes.sphere, textures.leather, [1,1,1], 32);
       bagM(-2.52, 0.56, 0.22, 0.56, meshes.sphere, textures.leather, [1,1,1], 32);
 
-      // Weight Bench & Dumbbell Rack (X: 2.8, Z: -2.1)
+      // Hanging Industrial Pendant Lamp over Central Hall & Punching Bag
+      for (const [lx, lz, col] of [[0, 0, [0.85, 0.94, 1.0]], [-2.4, 1.4, [1.0, 0.78, 0.45]]]) {
+        drawMesh(meshes.cyl, mat4Model(lx, 3.72, lz, 0, 0, 0, 0.025, 0.65, 0.025), textures.white, [0.16, 0.18, 0.22], 0, 48);
+        drawMesh(meshes.skirt, mat4Model(lx, 3.38, lz, 0, 0, 0, 0.34, 0.18, 0.34), textures.white, [0.14, 0.17, 0.22], 0, 64);
+        drawMesh(meshes.sphere, mat4Model(lx, 3.31, lz, 0, 0, 0, 0.12, 0.10, 0.12), textures.white, col, 1.6, 16);
+      }
+
+      // Weight Bench & Dumbbell Rack with Weighted Plates (X: 2.8, Z: -2.1)
       drawMesh(meshes.box, mat4Model(2.4, 0.45, -2.1, 0, 0, 0, 0.5, 0.14, 1.3), textures.mat, [1,1,1], 0, 18);
       drawMesh(meshes.box, mat4Model(3.3, 0.45, -2.1, 0, 0, 0, 0.45, 0.9, 1.4), textures.wall, [0.5,0.55,0.65], 0, 32);
       for (const dz of [-2.5, -2.1, -1.7]) {
-        drawMesh(meshes.cyl, mat4Model(3.3, 0.96, dz, 0, 0, Math.PI/2, 0.14, 0.36, 0.14), textures.white, [0.6,0.65,0.75], 0, 64);
+        drawMesh(meshes.cyl, mat4Model(3.3, 0.96, dz, 0, 0, Math.PI/2, 0.05, 0.40, 0.05), textures.white, [0.75,0.80,0.88], 0, 72);
+        for (const ox of [-0.15, 0.15]) drawMesh(meshes.cyl, mat4Model(3.3 + ox, 0.96, dz, 0, 0, Math.PI/2, 0.18, 0.06, 0.18), textures.white, [0.16,0.18,0.22], 0, 48);
       }
 
       // --- ROOM 2: WESTERN ARCANE & BLACK-BOX STUDY (-13.2..-5.6, -5.0..5.0) ---
@@ -819,10 +904,13 @@
       drawMesh(meshes.box, mat4Model(9.4, 2.05, -5.0, 0, 0, 0, 7.6, 4.1, 0.24), textures.wall, [1.0,0.9,0.85], 0, 12, [3,2]);
       drawMesh(meshes.box, mat4Model(9.4, 4.02, 0, 0, 0, 0, 2.2, 0.08, 0.28), textures.white, [1.0,0.75,0.45], 1.0, 8);
 
-      // Plush 3D Bed (Intimacy Stage Anchor at 10.5, 1.8)
+      // Plush 3D Bed + Headboard + Twin Pillows (Intimacy Stage Anchor at 10.5, 1.8)
       drawMesh(meshes.box, mat4Model(10.5, 0.28, 1.8, 0, 0, 0, 2.2, 0.56, 2.6), textures.wood, [0.8,0.6,0.5], 0, 20);
-      drawMesh(meshes.box, mat4Model(10.5, 0.58, 1.8, 0, 0, 0, 2.05, 0.18, 2.45), textures.white, [0.72,0.18,0.28], 0.05, 14);
-      drawMesh(meshes.box, mat4Model(10.5, 0.72, 2.7, 0, 0, 0, 1.7, 0.16, 0.45), textures.white, [0.95,0.92,0.92], 0, 10);
+      drawMesh(meshes.box, mat4Model(10.5, 0.85, 3.05, 0, 0, 0, 2.22, 1.15, 0.12), textures.wood, [0.55,0.38,0.30], 0, 28);
+      drawMesh(meshes.box, mat4Model(10.5, 0.58, 1.8, 0, 0, 0, 2.05, 0.18, 2.45), textures.cloth, [0.72,0.18,0.28], 0.05, 14, [3,3]);
+      drawMesh(meshes.box, mat4Model(10.5, 0.62, 1.25, 0, 0, 0, 2.08, 0.14, 1.15), textures.cloth, [0.22,0.25,0.34], 0, 12, [2,2]);
+      drawMesh(meshes.box, mat4Model(10.0, 0.72, 2.7, 0, 0.06, 0, 0.75, 0.16, 0.45), textures.cloth, [0.95,0.92,0.92], 0, 10);
+      drawMesh(meshes.box, mat4Model(11.0, 0.72, 2.7, 0, -0.06, 0, 0.75, 0.16, 0.45), textures.cloth, [0.95,0.92,0.92], 0, 10);
 
       // Weapon Display Rack (9.2, -4.2) & Elixir Counter (12.2, -1.8)
       drawMesh(meshes.box, mat4Model(9.2, 1.1, -4.2, 0, 0, 0, 2.4, 2.2, 0.45), textures.wall, [0.55,0.6,0.7], 0, 32);
@@ -865,40 +953,50 @@
       const breath = Math.sin(t * 2.1) * 0.012, sway = Math.sin(t * 1.8) * 0.04;
       const kneelDrop = (n.submission >= 60 || n.intimacyActive) ? -0.42 : 0.0;
 
-      const part = (mesh, lx, ly, lz, rx, ry, rz, sx, syScale, sz, tex, tint, emissive = 0, spec = 28) => {
+      const part = (mesh, lx, ly, lz, rx, ry, rz, sx, syScale, sz, tex, tint, emissive = 0, spec = 28, sss = 0.0) => {
         const tiltOffZ = (ly > 0.8 ? (ly - 0.8) * Math.sin(n.recoilTilt) : 0.0);
         const wx = n.x + lx * cy + (lz + tiltOffZ) * sy;
-        const wy = Math.max(0.04, kneelDrop + ly);
+        const wy = Math.max(0.02, kneelDrop + ly);
         const wz = n.z - lx * sy + (lz + tiltOffZ) * cy;
-        drawMesh(mesh, mat4Model(wx, wy, wz, rx + (ly > 0.8 ? n.recoilTilt : 0), yaw + ry, rz, sx, syScale, sz), tex, tint, emissive, spec);
+        drawMesh(mesh, mat4Model(wx, wy, wz, rx + (ly > 0.8 ? n.recoilTilt : 0), yaw + ry, rz, sx, syScale, sz), tex, tint, emissive, spec, [1, 1], sss);
       };
 
-      const skin = [0.97, 0.86, 0.83], darkBlue = [0.10, 0.22, 0.45], azureSilk = [0.22, 0.52, 0.88], crystalBlue = [0.24, 0.65, 1.0];
-      // 1. 8-Head Anatomical Legs with Q-angle & Natural Standing Contrapposto
-      part(meshes.femLeg, -0.075, 0.48, 0.00, 0,0,0, 1,1,1, textures.white, skin, 0, 18); // Engaged straight leg
-      part(meshes.femLeg,  0.095, 0.48, 0.04, 0.08,0,-0.03, 1,1,1, textures.white, skin, 0, 18); // Free relaxed leg forward
-      part(meshes.sphere, -0.065, 0.04, 0.04, 0,0,0, 0.066,0.055,0.15, textures.white, darkBlue, 0, 42);
-      part(meshes.sphere,  0.102, 0.04, 0.08, 0,0,0, 0.066,0.055,0.15, textures.white, darkBlue, 0, 42);
+      const skin = [0.98, 0.87, 0.84], darkBlue = [0.10, 0.22, 0.46], goldTrim = [0.88, 0.70, 0.30], crystalBlue = [0.24, 0.65, 1.0];
+      // Ground contact shadow
+      drawMesh(meshes.box, mat4Model(n.x, 0.025, n.z, 0, 0, 0, 0.95, 0.01, 0.95), textures.shadow, [1,1,1], 0, 8);
+      // 1. 8-Head Anatomical Legs with Subsurface Skin + Heeled Boots
+      part(meshes.femLeg, -0.075, 0.48, 0.00, 0,0,0, 1,1,1, textures.white, skin, 0, 22, 0.75);
+      part(meshes.femLeg,  0.095, 0.48, 0.04, 0.08,0,-0.03, 1,1,1, textures.white, skin, 0, 22, 0.75);
+      part(meshes.sphere, -0.065, 0.045, 0.04, 0,0,0, 0.068,0.055,0.16, textures.white, darkBlue, 0, 48);
+      part(meshes.sphere,  0.102, 0.045, 0.08, 0,0,0, 0.068,0.055,0.16, textures.white, darkBlue, 0, 48);
+      part(meshes.cyl, -0.065, 0.03, -0.015, 0,0,0, 0.022,0.06,0.022, textures.white, [0.06,0.10,0.20], 0, 56);
+      part(meshes.cyl,  0.102, 0.03,  0.025, 0,0,0, 0.022,0.06,0.022, textures.white, [0.06,0.10,0.20], 0, 56);
 
-      // 2. Sculpted Female Hourglass Torso + High-Collar Halter Gown + Brooch
-      part(meshes.femTorso, 0, 1.12 + breath*0.5, 0, 0,0,-0.02, 1,1,1, textures.white, skin, 0, 18);
-      part(meshes.femGown,  0, 0.96 + breath*0.4, 0, 0,0,-0.015, 1,1,1, textures.white, darkBlue, 0, 38);
+      // 2. Sculpted Female Torso (SSS Skin) + Cloth Gown + Waist Sash + Brooch
+      part(meshes.femTorso, 0, 1.12 + breath*0.5, 0, 0,0,-0.02, 1,1,1, textures.white, skin, 0, 22, 0.80);
+      part(meshes.femGown,  0, 0.96 + breath*0.4, 0, 0,0,-0.015, 1,1,1, textures.cloth, darkBlue, 0, 32);
+      part(meshes.cyl, 0, 1.04 + breath*0.4, 0, 0,0,0, 0.23, 0.055, 0.175, textures.cloth, goldTrim, 0.05, 44);
       part(meshes.skirt, 0, 0.48, -0.01, 0,0.2,0, 0.48,0.82,0.34, textures.hair, [0.35,0.62,0.95], 0.06, 40);
-      part(meshes.cyl, 0, 1.40 + breath, 0.00, 0,0,0, 0.11,0.06,0.11, textures.white, darkBlue, 0, 48);
+      part(meshes.cyl, 0, 1.40 + breath, 0.00, 0,0,0, 0.11,0.06,0.11, textures.cloth, darkBlue, 0, 48);
       part(meshes.sphere, 0, 1.40 + breath, 0.056, 0,0,0, 0.032,0.042,0.022, textures.white, crystalBlue, 0.95, 64);
 
-      // 3. Proportional 3.5 H.U. Arms (deltoid->elbow->forearm taper->wrist) + Sheer Azure Sleeves
+      // 3. Proportional 3.5 H.U. Arms (SSS Skin) + Flowing Sheer Sleeves
       for (const sgn of [-1, 1]) {
-        const shY = sgn > 0 ? 1.07 : 1.05; // Contrapposto shoulder tilt
-        part(meshes.humanArm, 0.165*sgn, shY + breath, 0.01, 0.05,0,0.12*sgn, 1,1,1, textures.white, skin, 0, 18);
-        part(meshes.skirt, 0.23*sgn, shY - 0.03 - sway*0.18*sgn, -0.02, 0.12,0,0.18*sgn, 0.13,0.40,0.13, textures.hair, [0.45,0.78,1.0], 0.15, 48);
+        const shY = sgn > 0 ? 1.07 : 1.05;
+        part(meshes.humanArm, 0.165*sgn, shY + breath, 0.01, 0.05,0,0.12*sgn, 1,1,1, textures.white, skin, 0, 22, 0.78);
+        part(meshes.skirt, 0.23*sgn, shY - 0.03 - sway*0.18*sgn, -0.02, 0.12,0,0.18*sgn, 0.13,0.40,0.13, textures.hair, [0.45,0.78,1.0], 0.12, 48);
       }
+      // 4. Sculpted Head (3D Nose Bridge, Ears, Cheekbone Bangs, Silk Hair)
       const headY = 1.58 + breath*0.4;
-      part(meshes.sphere, 0, headY, 0.01, 0,0,0, 0.16,0.215,0.19, textures.vesperaFace, [1,1,1], 0.08, 14);
-      part(meshes.sphere, 0, headY + 0.025, -0.02, 0,0,0, 0.18,0.22,0.21, textures.hair, [1,1,1], 0, 42);
+      part(meshes.sphere, 0, headY, 0.01, 0,0,0, 0.16,0.215,0.19, textures.vesperaFace, [1,1,1], 0.04, 18, 0.85);
+      part(meshes.sphere, 0, headY - 0.012, 0.104, 0.25,0,0, 0.020, 0.038, 0.028, textures.white, skin, 0, 22, 0.85); // 3D Nose
+      for (const sgn of [-1, 1]) {
+        part(meshes.sphere, 0.080*sgn, headY - 0.01, 0.005, 0,0,0, 0.022, 0.044, 0.030, textures.white, skin, 0, 20, 0.82); // Ears
+      }
+      part(meshes.sphere, 0, headY + 0.025, -0.02, 0,0,0, 0.185,0.22,0.21, textures.hair, [1,1,1], 0, 48);
       part(meshes.skirt, 0, headY - 0.42, -0.14 + Math.sin(t*2.2)*0.03, 0.14,0,Math.sin(t*1.9)*0.06, 0.24,0.82,0.16, textures.hair, [1.0,1.05,1.18], 0.08, 48);
-      part(meshes.cyl, -0.095, headY - 0.16, 0.04, 0.08,0,0.12, 0.052,0.38,0.052, textures.hair, [1,1,1.1], 0.05, 40);
-      part(meshes.cyl,  0.095, headY - 0.16, 0.04, 0.08,0,-0.12,0.052,0.38,0.052, textures.hair, [1,1,1.1], 0.05, 40);
+      part(meshes.cyl, -0.088, headY - 0.14, 0.048, 0.08,0,0.14, 0.048,0.36,0.045, textures.hair, [1,1,1.1], 0.04, 42);
+      part(meshes.cyl,  0.088, headY - 0.14, 0.048, 0.08,0,-0.14,0.048,0.36,0.045, textures.hair, [1,1,1.1], 0.04, 42);
       const flap = Math.sin(t*6.0)*0.25;
       part(meshes.box, -0.105, headY + 0.07, 0.02, 0.2, 0.4+flap, 0.3, 0.07,0.06,0.014, textures.white, crystalBlue, 0.95, 64);
       part(meshes.box, -0.09, headY + 0.10, -0.02, 0.2, -0.4-flap, -0.2, 0.06,0.05,0.014, textures.white, [0.45,0.82,1.0], 0.95, 64);
@@ -916,24 +1014,36 @@
       const yaw = n.currentYaw, cy = Math.cos(yaw), sy = Math.sin(yaw);
       const breath = Math.sin(t * 2.0 + n.x) * 0.01;
       const kneelDrop = (n.submission >= 60 || n.intimacyActive) ? -0.40 : 0.0;
-      const part = (mesh, lx, ly, lz, rx, ry, rz, sx, syS, sz, tex, tint, em = 0) => {
+      const part = (mesh, lx, ly, lz, rx, ry, rz, sx, syS, sz, tex, tint, em = 0, spec = 24, sss = 0.0) => {
         const tiltOffZ = (ly > 0.8 ? (ly - 0.8) * Math.sin(n.recoilTilt) : 0.0);
         const wx = n.x + lx*cy + (lz+tiltOffZ)*sy;
-        const wy = Math.max(0.04, kneelDrop + ly);
+        const wy = Math.max(0.02, kneelDrop + ly);
         const wz = n.z - lx*sy + (lz+tiltOffZ)*cy;
-        drawMesh(mesh, mat4Model(wx, wy, wz, rx+(ly>0.8?n.recoilTilt:0), yaw+ry, rz, sx*buildScale, syS, sz*buildScale), tex, tint, em, 24);
+        drawMesh(mesh, mat4Model(wx, wy, wz, rx+(ly>0.8?n.recoilTilt:0), yaw+ry, rz, sx*buildScale, syS, sz*buildScale), tex, tint, em, spec, [1,1], sss);
       };
-      const skin = [0.88, 0.72, 0.65];
-      // Male 8-head anatomical legs + inverted-trapezoid torso + sculpted arms in contrapposto
-      part(meshes.maleLeg, -0.095, 0.48, 0.00, 0,0,0, 1,1,1, textures.white, [0.10,0.12,0.16]);
-      part(meshes.maleLeg,  0.105, 0.48, 0.05, 0.07,0,-0.02, 1,1,1, textures.white, [0.10,0.12,0.16]);
-      part(meshes.maleTorso, 0, 1.14 + breath, 0, 0,0,-0.015, 1,1,1, textures.white, coatCol);
-      part(meshes.box, 0, 1.24 + breath, 0.135, 0,0,0, 0.11,0.22,0.03, textures.white, trimCol, 0.4);
+      const skin = [0.89, 0.73, 0.66], pantsCol = [0.10, 0.12, 0.16];
+      drawMesh(meshes.box, mat4Model(n.x, 0.025, n.z, 0, 0, 0, 1.05*buildScale, 0.01, 1.05*buildScale), textures.shadow, [1,1,1], 0, 8);
+      // Male 8-head anatomical legs + boots + tailored jacket/vest + belt + bare hands
+      part(meshes.maleLeg, -0.095, 0.48, 0.00, 0,0,0, 1,1,1, textures.cloth, pantsCol, 0, 18);
+      part(meshes.maleLeg,  0.105, 0.48, 0.05, 0.07,0,-0.02, 1,1,1, textures.cloth, pantsCol, 0, 18);
+      part(meshes.box, -0.095, 0.05, 0.03, 0,0,0, 0.095,0.10,0.22, textures.white, [0.06,0.07,0.09], 0, 42);
+      part(meshes.box,  0.105, 0.05, 0.08, 0.05,0,0, 0.095,0.10,0.22, textures.white, [0.06,0.07,0.09], 0, 42);
+      part(meshes.maleTorso, 0, 1.14 + breath, 0, 0,0,-0.015, 1,1,1, textures.cloth, coatCol, 0, 22);
+      part(meshes.cyl, 0, 0.94 + breath, 0, 0,0,0, 0.30, 0.06, 0.22, textures.white, [0.12,0.13,0.16], 0, 48); // Belt
+      part(meshes.box, 0, 0.94 + breath, 0.115, 0,0,0, 0.06, 0.045, 0.02, textures.white, [0.80,0.68,0.34], 0.15, 64); // Buckle
+      part(meshes.cyl, 0, 1.44 + breath, 0, 0,0,0, 0.12, 0.09, 0.12, textures.white, skin, 0, 20, 0.80); // Neck
+      part(meshes.box, 0, 1.24 + breath, 0.135, 0,0,0, 0.11,0.22,0.03, textures.white, trimCol, 0.45, 36);
       for (const sgn of [-1, 1]) {
-        part(meshes.humanArm, 0.215*sgn, 1.10 + breath, 0.01, 0.05,0,0.10*sgn, 1.18,1.05,1.18, textures.white, coatCol);
+        part(meshes.humanArm, 0.215*sgn, 1.10 + breath, 0.01, 0.05,0,0.10*sgn, 1.16,1.02,1.16, textures.cloth, coatCol, 0, 22);
+        part(meshes.sphere, 0.245*sgn, 0.78 + breath, 0.04, 0,0,0, 0.048,0.068,0.044, textures.white, skin, 0, 20, 0.80); // Bare hand
       }
-      part(meshes.sphere, 0, 1.62 + breath*0.4, 0.01, 0,0,0, 0.17,0.22,0.20, faceTex, [1,1,1], 0.06);
-      part(meshes.sphere, 0, 1.66 + breath*0.4, -0.015, 0,0,0, 0.185,0.19,0.21, textures.white, hairCol);
+      const headY = 1.62 + breath*0.4;
+      part(meshes.sphere, 0, headY, 0.01, 0,0,0, 0.17,0.22,0.20, faceTex, [1,1,1], 0.04, 18, 0.85);
+      part(meshes.sphere, 0, headY - 0.012, 0.108, 0.2,0,0, 0.024, 0.042, 0.032, textures.white, skin, 0, 22, 0.85); // 3D Nose
+      for (const sgn of [-1, 1]) {
+        part(meshes.sphere, 0.086*sgn, headY - 0.01, 0.005, 0,0,0, 0.024, 0.048, 0.032, textures.white, skin, 0, 20, 0.82); // Ears
+      }
+      part(meshes.sphere, 0, headY + 0.028, -0.015, 0,0,0, 0.188,0.19,0.21, textures.hair, hairCol, 0, 38);
     }
 
     // =========================================================================
