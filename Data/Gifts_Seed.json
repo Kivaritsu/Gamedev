@@ -1,0 +1,54 @@
+[
+  {
+    "Name": "Sword",
+    "GiftTag": "Gift.Sword",
+    "DisplayName": "Innate Sword",
+    "Description": "Inborn blade affinity granting extended timed-parry windows, heightened agility/precision, and aura-slash projection.",
+    "AlignedTechniqueMultiplier": 1.5,
+    "StartingStatBonuses": {
+      "Agility": 4,
+      "Precision": 5,
+      "Strength": 2
+    },
+    "SignatureStarterMechanic": "Keen Edge (Extended Timed Parry & Aura Slash)"
+  },
+  {
+    "Name": "Mind",
+    "GiftTag": "Gift.Mind",
+    "DisplayName": "Innate Mind",
+    "Description": "Inborn psychic sovereignty granting telekinetic force, elevated willpower/perception, and hidden-intent detection in combat and dialogue.",
+    "AlignedTechniqueMultiplier": 1.5,
+    "StartingStatBonuses": {
+      "Willpower": 5,
+      "Perception": 5,
+      "Intelligence": 2
+    },
+    "SignatureStarterMechanic": "Third Eye (Focus Pulse, Intent Sense & Telekinetic Shove)"
+  },
+  {
+    "Name": "Magic",
+    "GiftTag": "Gift.Magic",
+    "DisplayName": "Innate Magic",
+    "Description": "Inborn arcane resonance granting free-aim elemental spellcasting, expanded essence reserves, and occult/ward comprehension.",
+    "AlignedTechniqueMultiplier": 1.5,
+    "StartingStatBonuses": {
+      "Intelligence": 5,
+      "Willpower": 3,
+      "Precision": 2
+    },
+    "SignatureStarterMechanic": "Arcane Conduit (Free-Aim Spellcasting & Fast Essence Recovery)"
+  },
+  {
+    "Name": "Physical",
+    "GiftTag": "Gift.Physical",
+    "DisplayName": "Innate Physical",
+    "Description": "Inborn body-tempering potential granting raw strength, hyper-armor poise on heavy blows, and rapid stamina recovery.",
+    "AlignedTechniqueMultiplier": 1.5,
+    "StartingStatBonuses": {
+      "Strength": 5,
+      "Vitality": 5,
+      "Agility": 2
+    },
+    "SignatureStarterMechanic": "Iron Frame (Hyper-Armor Strikes & Rapid Stamina Regen)"
+  }
+]

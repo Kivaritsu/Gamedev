@@ -1,0 +1,66 @@
+[
+  {
+    "Id": "VesperaVance",
+    "DisplayName": "Vespera Vance",
+    "RoleTitle": "Silver Halo Guild Fixer",
+    "FactionTag": "Faction.SilverHaloGuild",
+    "CultivationMethod": "Cultivation.Method.WesternHeartCircle",
+    "Appearance": {
+      "Hair": "Long midnight-blue hair with silver-white backlit highlights and wispy bangs",
+      "Eyes": "Luminous sapphire-azure blue with warm peach-rose eyeshadow",
+      "Headpiece": "Forehead silver-sapphire teardrop pendant, glowing blue crystal butterfly hair clips, sapphire chandelier earrings",
+      "Attire": "Midnight-blue and translucent azure high-collar halter dress with delicate straps and crystal brooch",
+      "AmbientVFX": "Drifting glowing blue crystal butterflies and silver light motes"
+    },
+    "InitialRelationship": {
+      "Affinity": 15,
+      "Trust": 10,
+      "Respect": 5,
+      "Attraction": 20,
+      "Corruption": 5,
+      "SubmissionFear": 0
+    }
+  },
+  {
+    "Id": "KaelenThorne",
+    "DisplayName": "Dr. Kaelen Thorne",
+    "RoleTitle": "Ex-Corporate Arcane Researcher",
+    "FactionTag": "Faction.AetherCorpRND",
+    "CultivationMethod": "Cultivation.Method.WesternHeartCircle",
+    "Appearance": {
+      "Hair": "Swept silver-grey hair",
+      "Eyes": "Amber with glowing cyan arcane monocle",
+      "Headpiece": "Arcane telemetry monocle",
+      "Attire": "Slate corporate trench coat with glowing violet mana circuit trim"
+    },
+    "InitialRelationship": {
+      "Affinity": 10,
+      "Trust": 5,
+      "Respect": 15,
+      "Attraction": 5,
+      "Corruption": 15,
+      "SubmissionFear": 0
+    }
+  },
+  {
+    "Id": "JaxMercer",
+    "DisplayName": "Jax 'Ironjaw' Mercer",
+    "RoleTitle": "Syndicate Enforcer",
+    "FactionTag": "Faction.CrimsonSyndicate",
+    "CultivationMethod": "Cultivation.Method.EasternDantian",
+    "Appearance": {
+      "Hair": "Close-cropped dark buzzcut with jaw scar",
+      "Eyes": "Steely grey",
+      "Headpiece": "None",
+      "Attire": "Sleeveless crimson tactical vest, reinforced combat trousers, heavy knuckle gauntlets"
+    },
+    "InitialRelationship": {
+      "Affinity": 5,
+      "Trust": 5,
+      "Respect": 10,
+      "Attraction": 10,
+      "Corruption": 45,
+      "SubmissionFear": 0
+    }
+  }
+]

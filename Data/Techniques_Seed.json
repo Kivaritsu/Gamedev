@@ -1,0 +1,101 @@
+[
+  {
+    "Name": "FlowingSteel",
+    "TechniqueTag": "Technique.FlowingSteel",
+    "CultivationMethodTag": "Cultivation.Method.EasternDantian",
+    "AlignedGiftTag": "Gift.Sword",
+    "bIsHiddenTechnique": false,
+    "DisplayName": "Flowing Steel Breathing",
+    "Description": "Eastern Dantian martial breathwork focusing on draw speed, parry stamina refund, and crisp edge projection.",
+    "MaxMasteryRank": 10,
+    "BaseXPPerRank": 100.0,
+    "BreakthroughThreshold": 250.0,
+    "StatGrowthPerRank": {
+      "Agility": 1.5,
+      "Precision": 2.0
+    }
+  },
+  {
+    "Name": "StillWater",
+    "TechniqueTag": "Technique.StillWater",
+    "CultivationMethodTag": "Cultivation.Method.WesternHeartCircle",
+    "AlignedGiftTag": "Gift.Mind",
+    "bIsHiddenTechnique": false,
+    "DisplayName": "Still-Water Cognition Circle",
+    "Description": "Western Heart Circle meditation engraving psychic mana rings for telekinetic control and mental coercion.",
+    "MaxMasteryRank": 10,
+    "BaseXPPerRank": 100.0,
+    "BreakthroughThreshold": 250.0,
+    "StatGrowthPerRank": {
+      "Willpower": 2.0,
+      "Perception": 1.5
+    }
+  },
+  {
+    "Name": "UrbanLeyline",
+    "TechniqueTag": "Technique.UrbanLeyline",
+    "CultivationMethodTag": "Cultivation.Method.WesternHeartCircle",
+    "AlignedGiftTag": "Gift.Magic",
+    "bIsHiddenTechnique": false,
+    "DisplayName": "Urban Leyline Circle",
+    "Description": "Western Heart Mana Circle discipline adapted to siphon ambient energy from city power grids and anomalies.",
+    "MaxMasteryRank": 10,
+    "BaseXPPerRank": 100.0,
+    "BreakthroughThreshold": 250.0,
+    "StatGrowthPerRank": {
+      "Intelligence": 2.0,
+      "Willpower": 1.0
+    }
+  },
+  {
+    "Name": "NinePulse",
+    "TechniqueTag": "Technique.NinePulse",
+    "CultivationMethodTag": "Cultivation.Method.EasternDantian",
+    "AlignedGiftTag": "Gift.Physical",
+    "bIsHiddenTechnique": false,
+    "DisplayName": "Nine-Pulse Body Tempering",
+    "Description": "Eastern Dantian physical regimen converting muscular exhaustion and combat strain into bone and tissue density.",
+    "MaxMasteryRank": 10,
+    "BaseXPPerRank": 100.0,
+    "BreakthroughThreshold": 250.0,
+    "StatGrowthPerRank": {
+      "Strength": 2.0,
+      "Vitality": 2.0
+    }
+  },
+  {
+    "Name": "GreyVeil",
+    "TechniqueTag": "Technique.GreyVeil",
+    "CultivationMethodTag": "",
+    "AlignedGiftTag": "",
+    "bIsHiddenTechnique": false,
+    "DisplayName": "Grey-Veil Conditioning",
+    "Description": "Universal underworld footwork and breath discipline compatible with either Dantian or Heart Circle foundations.",
+    "MaxMasteryRank": 10,
+    "BaseXPPerRank": 100.0,
+    "BreakthroughThreshold": 250.0,
+    "StatGrowthPerRank": {
+      "Agility": 1.5,
+      "Perception": 1.0,
+      "Vitality": 1.0
+    }
+  },
+  {
+    "Name": "DualCoreScripture",
+    "TechniqueTag": "Technique.DualCoreScripture",
+    "CultivationMethodTag": "Cultivation.Method.HiddenDualCore",
+    "AlignedGiftTag": "",
+    "bIsHiddenTechnique": true,
+    "DisplayName": "Twin-Abyss Convergence (Hidden)",
+    "Description": "Forbidden dual-class method synchronizing an Eastern Dantian with Western Heart Mana Circles. Hidden from public records.",
+    "MaxMasteryRank": 10,
+    "BaseXPPerRank": 150.0,
+    "BreakthroughThreshold": 400.0,
+    "StatGrowthPerRank": {
+      "Strength": 1.5,
+      "Agility": 1.5,
+      "Intelligence": 1.5,
+      "Willpower": 1.5
+    }
+  }
+]
