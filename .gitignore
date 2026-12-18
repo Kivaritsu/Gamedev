@@ -1,0 +1,13 @@
+# Unreal Engine 5 generated directories & IDE caches
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.log

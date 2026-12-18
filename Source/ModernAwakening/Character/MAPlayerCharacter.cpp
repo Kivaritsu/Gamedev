@@ -34,6 +34,8 @@ AMAPlayerCharacter::AMAPlayerCharacter()
 	MoveComp->BrakingDecelerationWalking = BrakingDeceleration;
 	MoveComp->GroundFriction = 5.5f;
 	MoveComp->AirControl = 0.25f;
+	MoveComp->JumpZVelocity = JumpVelocity;
+	MoveComp->GravityScale = 1.35f;
 	MoveComp->NavAgentProps.bCanCrouch = true;
 }
 
@@ -96,6 +98,11 @@ void AMAPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	if (CrouchAction)
 	{
 		EnhancedInput->BindAction(CrouchAction, ETriggerEvent::Started, this, &AMAPlayerCharacter::ToggleCrouch);
+	}
+	if (JumpAction)
+	{
+		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &AMAPlayerCharacter::HandleJumpStart);
+		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Completed, this, &AMAPlayerCharacter::HandleJumpStop);
 	}
 	if (DodgeAction)
 	{
@@ -201,6 +208,25 @@ void AMAPlayerCharacter::ToggleCrouch()
 	}
 }
 
+void AMAPlayerCharacter::HandleJumpStart()
+{
+	if (IntimacyComponent && IntimacyComponent->IsSceneActive())
+	{
+		return;
+	}
+
+	if (bIsCrouched)
+	{
+		UnCrouch();
+	}
+	Jump();
+}
+
+void AMAPlayerCharacter::HandleJumpStop()
+{
+	StopJumping();
+}
+
 void AMAPlayerCharacter::PerformDirectionalDodge()
 {
 	if (bIsDodging || !AttributeSet || AttributeSet->GetStamina() < DodgeStaminaCost)
@@ -292,13 +318,14 @@ void AMAPlayerCharacter::UpdateWeightedCameraMotion(float DeltaTime)
 	const float RightSpeed = FVector::DotProduct(Vel, GetActorRightVector());
 
 	// Smooth stride head-bob driven by real velocity inertia
-	if (PlanarSpeed > 25.0f && GetCharacterMovement()->IsMovingOnGround())
+	const bool bIsGrounded = GetCharacterMovement() && GetCharacterMovement()->IsMovingOnGround();
+	if (PlanarSpeed > 25.0f && bIsGrounded)
 	{
 		StrideBobPhase += DeltaTime * (PlanarSpeed / 55.0f);
 	}
 
 	const float TargetEyeZ = bIsCrouched ? 38.0f : 64.0f;
-	const float BobOffset = (PlanarSpeed > 25.0f) ? FMath::Sin(StrideBobPhase) * 1.6f : 0.0f;
+	const float BobOffset = (PlanarSpeed > 25.0f && bIsGrounded) ? FMath::Sin(StrideBobPhase) * 1.6f : 0.0f;
 	FVector CamLoc = FirstPersonCamera->GetRelativeLocation();
 	CamLoc.Z = FMath::FInterpTo(CamLoc.Z, TargetEyeZ + BobOffset, DeltaTime, 10.0f);
 	FirstPersonCamera->SetRelativeLocation(CamLoc);

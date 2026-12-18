@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project: Modern Awakening — 4-Room 3D Compound & Cursor FPP</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-4">
+  <div class="max-w-7xl mx-auto space-y-3 min-w-0">
+
+    <!-- Header & Character Setup Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <div>
+          <h1 class="text-base font-semibold tracking-tight">Project: Modern Awakening — Expanded 4-Room 3D Compound</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Hold Left-Click &amp; drag on the 3D screen to move camera · Walk between 4 rooms · 8 interactive objects &amp; 3 NPCs</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span id="roomBadge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] font-mono">Central Training Hall</span>
+          <span id="realmBadge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] font-mono">Dantian: Dormant (T0)</span>
+          <span id="dualBadge" class="hidden px-2 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-mono font-medium">HIDDEN DUAL-CORE ACTIVE</span>
+          <a href="city_mode.html" class="px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition">Exit to City Mode</a>
+          <button id="resetBtn" class="px-2.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition">Reset Demo</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">1. Innate Gift</span>
+          <select id="giftSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+            <option value="Sword">Sword (Keen Edge · Blade)</option>
+            <option value="Mind">Mind (Third Eye · Psychic Ring)</option>
+            <option value="Magic">Magic (Arcane Conduit · Mana Circle)</option>
+            <option value="Physical">Physical (Iron Frame · Gauntlet)</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">2. Core Cultivation Tradition</span>
+          <select id="methodSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+            <option value="EasternDantian">Eastern Martial (Dantian Core)</option>
+            <option value="WesternHeartCircle">Western Arcane (Heart Mana Circle)</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">3. Training Technique <span id="synergyTag" class="font-mono text-[var(--primary)]"></span></span>
+          <select id="techSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+            <option value="FlowingSteel">Flowing Steel Breathing (Sword)</option>
+            <option value="StillWater">Still-Water Cognition Circle (Mind)</option>
+            <option value="UrbanLeyline">Urban Leyline Circle (Magic)</option>
+            <option value="NinePulse">Nine-Pulse Body Tempering (Physical)</option>
+            <option value="GreyVeil">Grey-Veil Conditioning (Universal)</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Demo Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+      <!-- Left: WebGL 3D Compound Viewport + Controls -->
+      <section class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 flex flex-col gap-2.5 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5 font-mono">
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">Left-Drag / Q·E: Look</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">WASD: Move</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">Shift: Sprint</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">C: Crouch</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">Space: Jump</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">V: Dodge</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">F: Parry</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">G: Strike</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">R: Interact</span>
+          </div>
+          <span id="motionState" class="font-mono text-[var(--primary)]">IDLE</span>
+        </div>
+
+        <!-- Stacked WebGL 3D Canvas + 2D HUD Overlay -->
+        <div class="relative w-full aspect-[16/9] rounded overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <canvas id="glCanvas" width="860" height="484" tabindex="0" class="w-full h-full block cursor-crosshair outline-none"></canvas>
+          <canvas id="hudCanvas" width="860" height="484" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+          <div id="promptPill" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded bg-[var(--card)] border border-[var(--primary)] text-xs font-medium shadow">
+            Press <span class="font-mono font-semibold">R</span> or click <span class="font-mono font-semibold">Interact</span>
+          </div>
+        </div>
+
+        <!-- Quick Motion & Action Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap gap-1.5">
+            <button data-act="forward" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">↑ Fwd</button>
+            <button data-act="back" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">↓ Back</button>
+            <button data-act="turnL" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">⟲ Yaw L</button>
+            <button data-act="turnR" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">⟳ Yaw R</button>
+            <button id="crouchBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Crouch</button>
+            <button id="jumpBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Jump</button>
+            <button id="dodgeBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Dodge</button>
+            <button id="parryBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Parry</button>
+            <button id="strikeBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Strike</button>
+          </div>
+          <button id="interactBtn" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium disabled:opacity-40" disabled>Interact</button>
+        </div>
+
+        <!-- Vitals & Infamy HUD -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[var(--border)] text-xs">
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>Health</span><span id="hpVal" class="font-mono">100/100</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="hpBar" class="h-full bg-[var(--success)]" style="width:100%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>Stamina</span><span id="stamVal" class="font-mono">100/100</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="stamBar" class="h-full bg-[var(--warning)]" style="width:100%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>Essence</span><span id="essVal" class="font-mono">0/250</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="essBar" class="h-full bg-[var(--primary)]" style="width:0%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>District Heat</span><span id="heatVal" class="font-mono">0%</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="heatBar" class="h-full bg-[var(--error)]" style="width:0%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Contextual Interaction, Multi-NPC Psychology & Log -->
+      <aside class="lg:col-span-5 flex flex-col gap-3 min-w-0">
+
+        <!-- Contextual Interaction Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <h2 id="panelTitle" class="text-sm font-semibold">4-Room Safehouse &amp; Syndicate Wing</h2>
+            <span id="panelTag" class="text-xs font-mono text-[var(--muted-foreground)]">Explore doorways in W/N/E</span>
+          </div>
+
+          <div id="panelBody" class="text-xs space-y-2">
+            <p class="text-[var(--muted-foreground)]">
+              Hover your cursor over the 3D play screen to look around effortlessly, and walk through the 3 open doorways:
+            </p>
+            <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
+              <li><strong class="text-[var(--foreground)]">Central Training Hall:</strong> Vespera Vance, Swinging 3D Punching Bag, Weight Bench &amp; Dumbbells.</li>
+              <li><strong class="text-[var(--foreground)]">West — Arcane Study:</strong> Dr. Kaelen Thorne, Cultivation Shrine, Lore Bookshelf &amp; Redacted Black-Box Terminal.</li>
+              <li><strong class="text-[var(--foreground)]">East — Private Suite:</strong> Plush 3D Bed (Rest / Intimacy Stage), Weapon Display Rack &amp; Elixir Bar.</li>
+              <li><strong class="text-[var(--foreground)]">North — Syndicate Alcove:</strong> Jax "Ironjaw" Mercer &amp; Contraband Safe (Heist / Notoriety).</li>
+            </ul>
+          </div>
+
+          <div id="panelChoices" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- NPC 6-Axis Psychology Card (Switches automatically to active/last NPC!) -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold">NPC State:</span>
+              <select id="npcInspectSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-1.5 py-0.5 text-xs">
+                <option value="vespera">Vespera Vance (Guild)</option>
+                <option value="kaelen">Dr. Kaelen Thorne (Corp)</option>
+                <option value="jax">Jax Mercer (Syndicate)</option>
+              </select>
+            </div>
+            <select id="intimacyModeSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-1.5 py-0.5 text-xs">
+              <option value="Full3DAnimated">Full 3D FPP Animated</option>
+              <option value="FadeToBlack">Fade To Black</option>
+            </select>
+          </div>
+          <div id="npcStatsGrid" class="grid grid-cols-3 gap-2 font-mono"></div>
+          <div class="flex justify-between pt-1 border-t border-[var(--border)] text-[var(--muted-foreground)] font-mono">
+            <span id="notorietyReadout">Notoriety: 0</span>
+            <span id="corruptAlignReadout">Corruption: 0</span>
+            <span id="techProgressReadout">Tech Rank: 1</span>
+          </div>
+        </div>
+
+        <!-- Live Engine Event Log -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1.5 text-xs">
+          <div class="font-semibold border-b border-[var(--border)] pb-1">UE5 Subsystem Event Log</div>
+          <div id="eventLog" class="font-mono space-y-1 max-h-32 overflow-y-auto text-[var(--muted-foreground)]"></div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MULTI-ROOM WORLD DATA, 3 NPCS & 8 INTERACTIVE ITEMS
+    // =========================================================================
+    const TECH_INFO = {
+      FlowingSteel: { name: 'Flowing Steel Breathing', method: 'EasternDantian', gift: 'Sword' },
+      StillWater:   { name: 'Still-Water Cognition Circle', method: 'WesternHeartCircle', gift: 'Mind' },
+      UrbanLeyline: { name: 'Urban Leyline Circle', method: 'WesternHeartCircle', gift: 'Magic' },
+      NinePulse:    { name: 'Nine-Pulse Body Tempering', method: 'EasternDantian', gift: 'Physical' },
+      GreyVeil:     { name: 'Grey-Veil Conditioning', method: 'Universal', gift: '' }
+    };
+    const REALMS = ['Dormant (T0)', 'Awakened (T1)', 'Tempered (T2)', 'Resonant (T3)', 'Transcendent (T4)'];
+
+    const state = {
+      player: {
+        x: 0.0, y: 1.66, z: -3.2, vx: 0.0, vy: 0.0, vz: 0.0, jumpOffset: 0.0, grounded: true, yaw: 0.0, pitch: 0.0, camRoll: 0.0,
+        crouched: false, sprinting: false, dodging: false, dodgeTimer: 0,
+        blocking: false, parryTimer: 0, strikeTimer: 0, bobPhase: 0,
+        hp: 100, stamina: 100, essence: 0, essenceCap: 250,
+        gift: 'Sword', method: 'EasternDantian', tech: 'FlowingSteel',
+        techRank: 1, techXP: 0, realmTier: 0, circleRank: 0, bottleneck: false,
+        dualCoreUnlocked: false, hasHiddenRecords: false, dualCultivationBuff: false,
+        heat: 0, notoriety: 0, corruptionAlign: 0
+      },
+      npcs: {
+        vespera: { id: 'vespera', name: 'Vespera Vance', role: 'Silver Halo Guild Fixer', x: 0.2, z: 1.1, affinity: 15, trust: 10, respect: 5, attraction: 20, corruption: 5, submission: 0, encounters: 0, intimacyActive: false, act: 'Embrace / Synchronization', currentYaw: Math.PI, recoilTilt: 0, recoilVel: 0 },
+        kaelen:  { id: 'kaelen',  name: 'Dr. Kaelen Thorne', role: 'Ex-Corp Arcane Researcher', x: -9.4, z: 0.8, affinity: 10, trust: 5, respect: 15, attraction: 5, corruption: 15, submission: 0, encounters: 0, intimacyActive: false, act: 'Arcane Synchronization', currentYaw: Math.PI/2, recoilTilt: 0, recoilVel: 0 },
+        jax:     { id: 'jax',     name: 'Jax "Ironjaw" Mercer', role: 'Syndicate Enforcer', x: 1.2, z: 9.4, affinity: 5, trust: 5, respect: 10, attraction: 10, corruption: 45, submission: 0, encounters: 0, intimacyActive: false, act: 'Dominant Claim', currentYaw: Math.PI, recoilTilt: 0, recoilVel: 0 }
+      },
+      activeNpcId: 'vespera',
+      bag: { x: -2.4, z: 1.4, angleX: 0, angleZ: 0, velX: 0, velZ: 0 },
+      entities: [
+        { id: 'vespera',  label: 'Vespera Vance (Guild Fixer)',       x: 0.2,   z: 1.1,  type: 'npc' },
+        { id: 'kaelen',   label: 'Dr. Kaelen Thorne (Arcane Scholar)',x: -9.4,  z: 0.8,  type: 'npc' },
+        { id: 'jax',      label: 'Jax Mercer (Syndicate Enforcer)',   x: 1.2,   z: 9.4,  type: 'npc' },
+        { id: 'bag',      label: 'Heavy 3D Punching Bag',             x: -2.4,  z: 1.4,  type: 'bag' },
+        { id: 'bench',    label: 'Weight Bench & Dumbbell Rack',      x: 2.8,   z: -2.1, type: 'item' },
+        { id: 'shrine',   label: 'Cultivation & Leyline Shrine',      x: -9.6,  z: 2.6,  type: 'shrine' },
+        { id: 'archive',  label: 'Redacted Black-Box Terminal',       x: -12.2, z: -0.4, type: 'archive' },
+        { id: 'books',    label: 'Forbidden Cultivation Bookshelf',   x: -9.6,  z: -4.2, type: 'item' },
+        { id: 'bed',      label: 'Safehouse Bed (Rest / Intimacy)',   x: 10.5,  z: 1.8,  type: 'bed' },
+        { id: 'weapons',  label: 'Weapon & Gift Display Rack',        x: 9.2,   z: -4.2, type: 'item' },
+        { id: 'elixirs',  label: 'Elixir & Supplement Counter',       x: 12.2,  z: -1.8, type: 'item' },
+        { id: 'safe',     label: 'Syndicate Contraband Safe',         x: 3.4,   z: 11.4, type: 'safe' }
+      ],
+      keys: {},
+      focusedEntity: null,
+      dragging: false,
+      lastMouseX: 0,
+      lastMouseY: 0,
+      time: 0
+    };
+
+    // Walkable 4-room union + doorway openings + prop AABBs
+    const PROP_BOXES = [
+      [-2.8, -2.0, 1.0, 1.8],     // Punching bag footprint
+      [1.8, 3.8, -2.7, -1.6],     // Bench & dumbbell rack
+      [-10.4, -8.8, 1.8, 3.4],    // Shrine
+      [-12.8, -11.6, -1.1, 0.3],  // Archive Terminal
+      [-11.1, -8.1, -4.6, -3.7],  // Bookshelf
+      [9.3, 11.7, 0.4, 3.2],      // Private Suite Bed
+      [7.9, 10.5, -4.6, -3.8],    // Weapon Rack
+      [11.6, 12.9, -3.0, -0.6],   // Elixir Counter
+      [2.7, 4.1, 10.8, 12.1]      // Contraband Safe
+    ];
+
+    function inRoomBounds(x, z) {
+      const inCentral = (x >= -5.25 && x <= 5.25 && z >= -5.25 && z <= 5.25);
+      const inWestStudy = (x >= -12.85 && x <= -5.25 && z >= -4.65 && z <= 4.65);
+      const inEastSuite = (x >= 5.25 && x <= 12.85 && z >= -4.65 && z <= 4.65);
+      const inNorthAlcove = (x >= -5.25 && x <= 5.25 && z >= 5.25 && z <= 12.25);
+
+      // Doorway crossings (2.5m wide passages centered at 0)
+      const inWestDoor = (x >= -6.0 && x <= -4.9 && Math.abs(z) <= 1.15);
+      const inEastDoor = (x >= 4.9 && x <= 6.0 && Math.abs(z) <= 1.15);
+      const inNorthDoor = (z >= 4.9 && z <= 6.0 && Math.abs(x) <= 1.15);
+
+      // Prevent clipping through wall segments around doorways
+      if (x < -5.25 && x > -5.95 && Math.abs(z) > 1.15) return false;
+      if (x > 5.25 && x < 5.95 && Math.abs(z) > 1.15) return false;
+      if (z > 5.25 && z < 5.95 && Math.abs(x) > 1.15) return false;
+
+      return inCentral || inWestStudy || inEastSuite || inNorthAlcove || inWestDoor || inEastDoor || inNorthDoor;
+    }
+
+    function canMoveTo(x, z) {
+      if (!inRoomBounds(x, z)) return false;
+      const pad = 0.36;
+      for (const [x0, x1, z0, z1] of PROP_BOXES) {
+        if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) return false;
+      }
+      for (const npc of Object.values(state.npcs)) {
+        if (Math.hypot(x - npc.x, z - npc.z) <= 0.62) return false;
+      }
+      return true;
+    }
+
+    function getCurrentRoomName(x, z) {
+      if (x < -5.5) return 'Western Arcane Study';
+      if (x > 5.5) return 'Eastern Private Suite';
+      if (z > 5.5) return 'Northern Syndicate Alcove';
+      return 'Central Training Hall';
+    }
+
+    const glCanvas = document.getElementById('glCanvas');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const hctx = hudCanvas.getContext('2d');
+    const logEl = document.getElementById('eventLog');
+    let lastNpcStatsKey = '';
+
+    function addLog(msg) {
+      const row = document.createElement('div');
+      row.textContent = `> ${msg}`;
+      logEl.prepend(row);
+      while (logEl.children.length > 26) logEl.removeChild(logEl.lastChild);
+    }
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const get = (v, fb) => cs.getPropertyValue(v).trim() || fb;
+      return {
+        border: get('--border', '#2c3547'),
+        fg: get('--foreground', '#eef2f8'),
+        muted: get('--muted-foreground', '#95a1b5'),
+        primary: get('--primary', '#4ea1ff'),
+        success: get('--success', '#22c55e'),
+        warning: get('--warning', '#f59e0b')
+      };
+    }
+
+    // =========================================================================
+    // 2. WEBGL 1.0 3D ENGINE + MULTI-ROOM LIGHTING SHADER
+    // =========================================================================
+    const gl = glCanvas.getContext('webgl', { antialias: true });
+    let prog = null, loc = {}, meshes = {}, textures = {};
+
+    const VS_SRC = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      attribute vec2 aUV;
+      uniform mat4 uProj;
+      uniform mat4 uView;
+      uniform mat4 uModel;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec2 vUV;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNorm = normalize(mat3(uModel) * aNorm);
+        vUV = aUV;
+        gl_Position = uProj * uView * wp;
+      }
+    `;
+
+    const FS_SRC = `
+      precision mediump float;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec2 vUV;
+      uniform sampler2D uTex;
+      uniform vec3 uCamPos;
+      uniform vec3 uTint;
+      uniform float uEmissive;
+      uniform float uSpecPow;
+      uniform vec2 uUVScale;
+
+      vec3 calcLight(vec3 lPos, vec3 lCol, float radius, vec3 N, vec3 V, vec3 baseCol) {
+        vec3 L = lPos - vWorldPos;
+        float dist = length(L);
+        L /= max(dist, 0.001);
+        float atten = clamp(1.0 - dist / radius, 0.0, 1.0);
+        atten = atten * atten;
+        float diff = max(dot(N, L), 0.0);
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(N, H), 0.0), uSpecPow) * 0.35;
+        return (baseCol * diff + vec3(spec)) * lCol * atten;
+      }
+
+      void main() {
+        vec4 tex = texture2D(uTex, vUV * uUVScale);
+        vec3 baseCol = tex.rgb * uTint;
+        if (uEmissive > 0.01) {
+          gl_FragColor = vec4(baseCol * (1.0 + uEmissive), tex.a);
+          return;
+        }
+        vec3 N = normalize(vNorm);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        float floorAO = mix(0.70, 1.0, clamp(vWorldPos.y / 0.42, 0.0, 1.0));
+        vec3 lit = baseCol * vec3(0.24, 0.27, 0.33) * floorAO;
+        lit += calcLight(vec3(0.0, 3.8, 0.0),    vec3(0.85, 0.92, 1.05), 11.5, N, V, baseCol) * floorAO; // Central Hall
+        lit += calcLight(vec3(-2.4, 3.3, 1.4),   vec3(1.05, 0.76, 0.48), 7.5,  N, V, baseCol) * floorAO; // Punching Bag Warm Lamp
+        lit += calcLight(vec3(-9.4, 3.5, 0.0),   vec3(0.32, 0.88, 0.95), 10.5, N, V, baseCol) * floorAO; // Western Arcane Study
+        lit += calcLight(vec3(9.4, 3.4, 0.0),    vec3(1.05, 0.72, 0.44), 10.5, N, V, baseCol) * floorAO; // Eastern Private Suite
+        lit += calcLight(vec3(0.0, 3.5, 9.2),    vec3(1.02, 0.36, 0.32), 10.0, N, V, baseCol) * floorAO; // Northern Syndicate Alcove
+        lit += calcLight(vec3(0.6, 2.2, 1.8),    vec3(0.38, 0.75, 1.15), 5.5,  N, V, baseCol);           // Vespera Rim
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.16;
+        lit += vec3(0.35, 0.58, 0.95) * rim;
+        gl_FragColor = vec4(lit, tex.a);
+      }
+    `;
+
+    function initWebGL() {
+      if (!gl) { addLog('ERROR: WebGL unsupported.'); return false; }
+      const compile = (type, src) => {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS_SRC));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_SRC));
+      gl.linkProgram(prog); gl.useProgram(prog);
+
+      loc = {
+        aPos: gl.getAttribLocation(prog, 'aPos'), aNorm: gl.getAttribLocation(prog, 'aNorm'), aUV: gl.getAttribLocation(prog, 'aUV'),
+        uProj: gl.getUniformLocation(prog, 'uProj'), uView: gl.getUniformLocation(prog, 'uView'), uModel: gl.getUniformLocation(prog, 'uModel'),
+        uTex: gl.getUniformLocation(prog, 'uTex'), uCamPos: gl.getUniformLocation(prog, 'uCamPos'), uTint: gl.getUniformLocation(prog, 'uTint'),
+        uEmissive: gl.getUniformLocation(prog, 'uEmissive'), uSpecPow: gl.getUniformLocation(prog, 'uSpecPow'), uUVScale: gl.getUniformLocation(prog, 'uUVScale')
+      };
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      buildProceduralTextures();
+      buildMeshes();
+      return true;
+    }
+
+    function makeTex(size, drawFn) {
+      const c = document.createElement('canvas'); c.width = size; c.height = size;
+      drawFn(c.getContext('2d'), size);
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      return t;
+    }
+
+    function makeHumanFaceTex(irisOuter, irisInner, lipCol, hasPendant, hasMonocle, hasScar) {
+      return makeTex(512, (g, s) => {
+        const sk = g.createRadialGradient(s*0.5, s*0.48, 20, s*0.5, s*0.5, s*0.45);
+        sk.addColorStop(0, hasScar ? '#e8c4b8' : '#fcece7');
+        sk.addColorStop(0.6, hasScar ? '#d4a696' : '#f1d4cd');
+        sk.addColorStop(1, hasScar ? '#a97b6c' : '#cba7a0');
+        g.fillStyle = sk; g.fillRect(0, 0, s, s);
+
+        if (!hasScar) {
+          for (const side of [-1, 1]) {
+            const bx = s*0.5 + side*46, by = s*0.54;
+            const bl = g.createRadialGradient(bx, by, 2, bx, by, 32);
+            bl.addColorStop(0, 'rgba(235,128,140,0.34)'); bl.addColorStop(1, 'rgba(235,128,140,0)');
+            g.fillStyle = bl; g.beginPath(); g.arc(bx, by, 32, 0, Math.PI*2); g.fill();
+          }
+        }
+
+        if (hasPendant) {
+          const px = s*0.5, py = s*0.38;
+          g.fillStyle = '#dce9ff'; g.strokeStyle = '#6ba8ff'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(px, py-16); g.quadraticCurveTo(px+6, py+2, px, py+14); g.quadraticCurveTo(px-6, py+2, px, py-16);
+          g.fill(); g.stroke();
+          g.fillStyle = '#1d7cf2'; g.beginPath(); g.arc(px, py+4, 3.2, 0, Math.PI*2); g.fill();
+        }
+
+        const eyeY = s*0.47;
+        for (const side of [-1, 1]) {
+          const ex = s*0.5 + side*34;
+          g.fillStyle = '#fbf8f9'; g.beginPath(); g.ellipse(ex, eyeY, 15, 10, 0, 0, Math.PI*2); g.fill();
+          const ig = g.createRadialGradient(ex, eyeY+1, 2, ex, eyeY, 10);
+          ig.addColorStop(0, irisInner); ig.addColorStop(0.6, irisOuter); ig.addColorStop(1, '#bce3ff');
+          g.fillStyle = ig; g.beginPath(); g.arc(ex, eyeY, 9.4, 0, Math.PI*2); g.fill();
+          g.fillStyle = '#070b1a'; g.beginPath(); g.arc(ex, eyeY, 4.0, 0, Math.PI*2); g.fill();
+          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex-3.2, eyeY-3.2, 2.6, 0, Math.PI*2); g.fill();
+
+          g.strokeStyle = '#141926'; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(ex-16, eyeY+1); g.quadraticCurveTo(ex, eyeY-12, ex+17, eyeY); g.stroke();
+          g.strokeStyle = '#2b3347'; g.lineWidth = 2.4;
+          g.beginPath(); g.moveTo(ex-15, eyeY-17); g.quadraticCurveTo(ex, eyeY-22, ex+16, eyeY-15); g.stroke();
+        }
+
+        if (hasMonocle) {
+          g.strokeStyle = '#38bdf8'; g.lineWidth = 4;
+          g.beginPath(); g.arc(s*0.5 + 34, eyeY, 20, 0, Math.PI*2); g.stroke();
+        }
+        if (hasScar) {
+          g.strokeStyle = '#8b3a3a'; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(s*0.5 - 48, s*0.44); g.lineTo(s*0.5 - 24, s*0.62); g.stroke();
+        }
+
+        g.fillStyle = lipCol;
+        g.beginPath(); g.ellipse(s*0.5, s*0.635, 16, 5.8, 0, 0, Math.PI*2); g.fill();
+      });
+    }
+
+    function buildProceduralTextures() {
+      textures.white = makeTex(4, (g, s) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s); });
+      textures.wall = makeTex(256, (g, s) => {
+        g.fillStyle = '#242a38'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 600; i++) {
+          g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.04)';
+          g.fillRect(Math.random()*s, Math.random()*s, 3, 3);
+        }
+        g.strokeStyle = '#181c26'; g.lineWidth = 3; g.strokeRect(2, 2, s-4, s-4);
+        g.fillStyle = '#141822'; g.fillRect(0, s-24, s, 24);
+      });
+      textures.wood = makeTex(256, (g, s) => {
+        g.fillStyle = '#2c221c'; g.fillRect(0, 0, s, s);
+        for (let y = 0; y < s; y += 32) {
+          g.fillStyle = (y/32)%2 === 0 ? '#362921' : '#2f241d'; g.fillRect(0, y, s, 30);
+          g.strokeStyle = '#1b1410'; g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
+        }
+      });
+      textures.slate = makeTex(256, (g, s) => {
+        g.fillStyle = '#1c2432'; g.fillRect(0, 0, s, s);
+        g.strokeStyle = '#2a364a'; g.lineWidth = 2;
+        for (let k = 0; k < s; k += 64) { g.strokeRect(k, 0, 64, s); g.strokeRect(0, k, s, 64); }
+      });
+      textures.mat = makeTex(128, (g, s) => {
+        g.fillStyle = '#1a202c'; g.fillRect(0, 0, s, s);
+        g.strokeStyle = '#283142'; g.lineWidth = 2; g.strokeRect(1, 1, s-2, s-2);
+      });
+      textures.leather = makeTex(256, (g, s) => {
+        const lg = g.createLinearGradient(0, 0, s, 0);
+        lg.addColorStop(0, '#1e1013'); lg.addColorStop(0.5, '#4a1820'); lg.addColorStop(1, '#1e1013');
+        g.fillStyle = lg; g.fillRect(0, 0, s, s);
+        g.fillStyle = '#d4af37'; g.fillRect(0, 36, s, 10); g.fillRect(0, s-46, s, 10);
+      });
+      textures.hair = makeTex(256, (g, s) => {
+        const hg = g.createLinearGradient(0, 0, 0, s);
+        hg.addColorStop(0, '#0f1628'); hg.addColorStop(0.6, '#1a2a4a'); hg.addColorStop(1, '#4c73a8');
+        g.fillStyle = hg; g.fillRect(0, 0, s, s);
+      });
+      textures.vesperaFace = makeHumanFaceTex('#1b76f0', '#09245c', '#c85862', true, false, false);
+      textures.kaelenFace  = makeHumanFaceTex('#f59e0b', '#78350f', '#9c6862', false, true, false);
+      textures.jaxFace     = makeHumanFaceTex('#94a3b8', '#334155', '#8b5752', false, false, true);
+    }
+
+    function uploadMesh(positions, normals, uvs, indices) {
+      const mk = (tgt, arr, T) => { const b = gl.createBuffer(); gl.bindBuffer(tgt, b); gl.bufferData(tgt, new T(arr), gl.STATIC_DRAW); return b; };
+      return { pos: mk(gl.ARRAY_BUFFER, positions, Float32Array), norm: mk(gl.ARRAY_BUFFER, normals, Float32Array), uv: mk(gl.ARRAY_BUFFER, uvs, Float32Array), idx: mk(gl.ELEMENT_ARRAY_BUFFER, indices, Uint16Array), count: indices.length };
+    }
+
+    function createBoxMesh() {
+      const p = [], n = [], u = [], idx = [];
+      const faces = [
+        { dir:[0,0,1], up:[0,1,0], right:[1,0,0] }, { dir:[0,0,-1], up:[0,1,0], right:[-1,0,0] },
+        { dir:[1,0,0], up:[0,1,0], right:[0,0,-1] }, { dir:[-1,0,0], up:[0,1,0], right:[0,0,1] },
+        { dir:[0,1,0], up:[0,0,-1], right:[1,0,0] }, { dir:[0,-1,0], up:[0,0,1], right:[1,0,0] }
+      ];
+      faces.forEach((f, fi) => {
+        const base = fi * 4;
+        for (const [rx, ry, su, sv] of [[-0.5,-0.5,0,1],[0.5,-0.5,1,1],[0.5,0.5,1,0],[-0.5,0.5,0,0]]) {
+          p.push(f.dir[0]*0.5+f.right[0]*rx+f.up[0]*ry, f.dir[1]*0.5+f.right[1]*rx+f.up[1]*ry, f.dir[2]*0.5+f.right[2]*rx+f.up[2]*ry);
+          n.push(...f.dir); u.push(su, sv);
+        }
+        idx.push(base, base+1, base+2, base, base+2, base+3);
+      });
+      return uploadMesh(p, n, u, idx);
+    }
+
+    function createSphereMesh(latBands = 18, lonBands = 22) {
+      const p = [], n = [], u = [], idx = [];
+      for (let lat = 0; lat <= latBands; lat++) {
+        const t = (lat * Math.PI) / latBands, sT = Math.sin(t), cT = Math.cos(t);
+        for (let lon = 0; lon <= lonBands; lon++) {
+          const phi = ((lon / lonBands) - 0.25) * Math.PI * 2;
+          const x = Math.cos(phi)*sT, y = cT, z = Math.sin(phi)*sT;
+          p.push(x*0.5, y*0.5, z*0.5); n.push(x, y, z); u.push(lon/lonBands, lat/latBands);
+        }
+      }
+      for (let lat = 0; lat < latBands; lat++) {
+        for (let lon = 0; lon < lonBands; lon++) {
+          const a = lat*(lonBands+1)+lon, b = a+lonBands+1;
+          idx.push(a, b, a+1, b, b+1, a+1);
+        }
+      }
+      return uploadMesh(p, n, u, idx);
+    }
+
+    function createCylinderMesh(rTop = 0.5, rBot = 0.5, segs = 20) {
+      const p = [], n = [], u = [], idx = [];
+      for (let yS = 0; yS <= 1; yS++) {
+        const y = yS === 0 ? -0.5 : 0.5, r = yS === 0 ? rBot : rTop;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+          p.push(ca*r, y, sa*r); n.push(ca, 0, sa); u.push(i/segs, 1-yS);
+        }
+      }
+      const stride = segs + 1;
+      for (let i = 0; i < segs; i++) idx.push(i, i+stride, i+1, i+stride, i+stride+1, i+1);
+      const tc = p.length/3; p.push(0,0.5,0); n.push(0,1,0); u.push(0.5,0.5);
+      const bc = p.length/3; p.push(0,-0.5,0); n.push(0,-1,0); u.push(0.5,0.5);
+      for (let i = 0; i < segs; i++) {
+        const a = (i/segs)*Math.PI*2, b = ((i+1)/segs)*Math.PI*2;
+        const t0 = p.length/3; p.push(Math.cos(a)*rTop,0.5,Math.sin(a)*rTop); n.push(0,1,0); u.push(0.5,0.5);
+        const t1 = p.length/3; p.push(Math.cos(b)*rTop,0.5,Math.sin(b)*rTop); n.push(0,1,0); u.push(0.5,0.5);
+        idx.push(tc, t1, t0);
+        const b0 = p.length/3; p.push(Math.cos(a)*rBot,-0.5,Math.sin(a)*rBot); n.push(0,-1,0); u.push(0.5,0.5);
+        const b1 = p.length/3; p.push(Math.cos(b)*rBot,-0.5,Math.sin(b)*rBot); n.push(0,-1,0); u.push(0.5,0.5);
+        idx.push(bc, b0, b1);
+      }
+      return uploadMesh(p, n, u, idx);
+    }
+
+    function createLoftMesh(ringsSpec, segs = 22) {
+      // ringsSpec: [[rx, ry_depth, y, zOffset], ...]
+      const p = [], n = [], u = [], idx = [];
+      for (let rIdx = 0; rIdx < ringsSpec.length; rIdx++) {
+        const [rx, rz, y, zOff = 0] = ringsSpec[rIdx];
+        const vCoord = 1 - rIdx / (ringsSpec.length - 1);
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+          p.push(ca * rx, y, sa * rz + zOff);
+          n.push(ca, 0.08, sa);
+          u.push(i / segs, vCoord);
+        }
+      }
+      const stride = segs + 1;
+      for (let r = 0; r < ringsSpec.length - 1; r++) {
+        for (let i = 0; i < segs; i++) {
+          const a = r * stride + i, b = a + stride;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      return uploadMesh(p, n, u, idx);
+    }
+
+    function buildMeshes() {
+      meshes.box = createBoxMesh();
+      meshes.sphere = createSphereMesh(18, 22);
+      meshes.cyl = createCylinderMesh(0.5, 0.5, 20);
+      meshes.skirt = createCylinderMesh(0.24, 0.55, 22);
+      meshes.waistCone = createCylinderMesh(0.46, 0.34, 18);
+
+      // Anatomical 8-Head Sculpted Female & Male Loft Meshes
+      meshes.femTorso = createLoftMesh([
+        [0.160, 0.112, -0.26, -0.01], // Greater trochanter / pelvis
+        [0.145, 0.102, -0.18, -0.005],
+        [0.106, 0.080, -0.06,  0.005], // Narrowest waist (WHR ~0.72)
+        [0.124, 0.095,  0.04,  0.008], // Lower ribcage
+        [0.146, 0.120,  0.15,  0.015], // Bust / pectoral
+        [0.152, 0.100,  0.23,  0.000], // Upper chest / shoulders
+        [0.046, 0.045,  0.29,  0.000], // Neck base
+        [0.042, 0.043,  0.37,  0.000]  // Upper neck
+      ]);
+      meshes.femGown = createLoftMesh([
+        [0.300, 0.240, -0.60, 0.00],
+        [0.235, 0.185, -0.34, 0.00],
+        [0.166, 0.120, -0.08, -0.005],
+        [0.114, 0.086,  0.10, 0.005],
+        [0.150, 0.124,  0.28, 0.015],
+        [0.128, 0.096,  0.34, 0.005],
+        [0.058, 0.054,  0.36, 0.000]
+      ]);
+      meshes.femLeg = createLoftMesh([
+        [0.078, 0.082,  0.42, 0.000], // Trochanter / upper thigh
+        [0.062, 0.066,  0.22, 0.020], // Quad sweep forward
+        [0.044, 0.046,  0.00, 0.012], // Knee
+        [0.048, 0.054, -0.15,-0.022], // Posterior gastrocnemius calf belly
+        [0.028, 0.031, -0.34,-0.008], // Achilles narrow
+        [0.028, 0.030, -0.40, 0.000]  // Ankle
+      ]);
+      meshes.humanArm = createLoftMesh([
+        [0.044, 0.044,  0.32, 0.000], // Deltoid cap
+        [0.036, 0.037,  0.18, 0.004], // Mid humerus
+        [0.030, 0.031,  0.02,-0.006], // Elbow olecranon
+        [0.033, 0.031, -0.08, 0.012], // Proximal forearm (brachioradialis)
+        [0.020, 0.018, -0.22, 0.022], // Wrist (ulnar head)
+        [0.023, 0.013, -0.33, 0.028]  // Hand
+      ]);
+      meshes.maleTorso = createLoftMesh([
+        [0.152, 0.110, -0.26, 0.000], // Narrower male pelvis
+        [0.145, 0.105, -0.08, 0.005], // Waist
+        [0.186, 0.132,  0.12, 0.018], // Broad ribcage / pecs
+        [0.205, 0.126,  0.24, 0.005], // Broad shoulders (1:1.18 ratio)
+        [0.064, 0.062,  0.32, 0.000]  // Strong neck
+      ]);
+      meshes.maleLeg = createLoftMesh([
+        [0.088, 0.090,  0.42, 0.000],
+        [0.072, 0.075,  0.22, 0.018],
+        [0.054, 0.056,  0.00, 0.010],
+        [0.058, 0.062, -0.15,-0.020],
+        [0.038, 0.042, -0.40, 0.000]
+      ]);
+    }
+
+    function mat4Perspective(fovRad, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovRad / 2), nf = 1 / (near - far);
+      return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
+    }
+
+    function mat4View(px, py, pz, yaw, pitch, roll = 0.0) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+      const fwd = [-sy*cp, sp, cy*cp], baseRight = [-cy, 0, -sy], zAxis = [-fwd[0], -fwd[1], -fwd[2]];
+      const baseUp = [zAxis[1]*baseRight[2]-zAxis[2]*baseRight[1], zAxis[2]*baseRight[0]-zAxis[0]*baseRight[2], zAxis[0]*baseRight[1]-zAxis[1]*baseRight[0]];
+      const xAxis = [baseRight[0]*cr+baseUp[0]*sr, baseRight[1]*cr+baseUp[1]*sr, baseRight[2]*cr+baseUp[2]*sr];
+      const yAxis = [baseUp[0]*cr-baseRight[0]*sr, baseUp[1]*cr-baseRight[1]*sr, baseUp[2]*cr-baseRight[2]*sr];
+      return new Float32Array([
+        xAxis[0], yAxis[0], zAxis[0], 0, xAxis[1], yAxis[1], zAxis[1], 0, xAxis[2], yAxis[2], zAxis[2], 0,
+        -(xAxis[0]*px+xAxis[1]*py+xAxis[2]*pz), -(yAxis[0]*px+yAxis[1]*py+yAxis[2]*pz), -(zAxis[0]*px+zAxis[1]*py+zAxis[2]*pz), 1
+      ]);
+    }
+
+    function mat4Model(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+      const cx = Math.cos(rx), srx = Math.sin(rx), cy = Math.cos(ry), sry = Math.sin(ry), cz = Math.cos(rz), srz = Math.sin(rz);
+      return new Float32Array([
+        (cy*cz+sry*srx*srz)*sx, (cx*srz)*sx, (-sry*cz+cy*srx*srz)*sx, 0,
+        (-cy*srz+sry*srx*cz)*sy,(cx*cz)*sy,  (sry*srz+cy*srx*cz)*sy,  0,
+        (sry*cx)*sz,            (-srx)*sz,   (cy*cx)*sz,              0,
+        tx, ty, tz, 1
+      ]);
+    }
+
+    function drawMesh(mesh, modelMat, tex, tint = [1, 1, 1], emissive = 0.0, specPow = 24.0, uvScale = [1, 1]) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos); gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv); gl.enableVertexAttribArray(loc.aUV); gl.vertexAttribPointer(loc.aUV, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idx);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(loc.uTex, 0); gl.uniformMatrix4fv(loc.uModel, false, modelMat);
+      gl.uniform3fv(loc.uTint, tint); gl.uniform1f(loc.uEmissive, emissive);
+      gl.uniform1f(loc.uSpecPow, specPow); gl.uniform2fv(loc.uUVScale, uvScale);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    function drawWallWithDoor(cx, cz, span, h, thick, doorW, doorH, alongX, doorGlowCol) {
+      const side = (span - doorW) * 0.5, off = (doorW + side) * 0.5, lintelH = h - doorH;
+      const sScale = alongX ? [side, h, thick] : [thick, h, side];
+      const lScale = alongX ? [doorW, lintelH, thick] : [thick, lintelH, doorW];
+      const ax = alongX ? 1 : 0, az = alongX ? 0 : 1;
+      drawMesh(meshes.box, mat4Model(cx - ax*off, h*0.5, cz - az*off, 0, 0, 0, ...sScale), textures.wall, [1,1,1], 0, 12, [2,2]);
+      drawMesh(meshes.box, mat4Model(cx + ax*off, h*0.5, cz + az*off, 0, 0, 0, ...sScale), textures.wall, [1,1,1], 0, 12, [2,2]);
+      drawMesh(meshes.box, mat4Model(cx, doorH + lintelH*0.5, cz, 0, 0, 0, ...lScale), textures.wall, [0.95,0.95,1.0], 0, 12, [1,1]);
+      // Subtle glowing doorway frame accent
+      const fScale = alongX ? [doorW + 0.15, 0.1, thick + 0.08] : [thick + 0.08, 0.1, doorW + 0.15];
+      drawMesh(meshes.box, mat4Model(cx, doorH - 0.05, cz, 0, 0, 0, ...fScale), textures.white, doorGlowCol, 0.85, 16);
+    }
+
+    // =========================================================================
+    // 3. RENDER 4-ROOM 3D COMPOUND, 8 INTERACTABLES & 3 ARTICULATED NPCS
+    // =========================================================================
+    function renderWebGLScene() {
+      const p = state.player, t = state.time;
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.clearColor(0.04, 0.06, 0.10, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      gl.uniformMatrix4fv(loc.uProj, false, mat4Perspective(p.sprinting ? 1.12 : 1.0, glCanvas.width / glCanvas.height, 0.1, 55.0));
+      gl.uniformMatrix4fv(loc.uView, false, mat4View(p.x, p.y, p.z, p.yaw, p.pitch, p.camRoll));
+      gl.uniform3f(loc.uCamPos, p.x, p.y, p.z);
+
+      // --- ROOM 1: CENTRAL TRAINING HALL (-5.6..5.6, -5.6..5.6) ---
+      drawMesh(meshes.box, mat4Model(0, -0.1, 0, 0, 0, 0, 11.4, 0.2, 11.4), textures.wood, [1,1,1], 0, 18, [6,6]);
+      drawMesh(meshes.box, mat4Model(0, 0.015, 0.8, 0, 0, 0, 5.0, 0.03, 5.0), textures.mat, [0.9,0.95,1.0], 0, 12, [4,4]);
+      drawMesh(meshes.box, mat4Model(0, 4.15, 0, 0, 0, 0, 11.4, 0.2, 11.4), textures.wall, [0.85,0.88,0.95], 0, 10, [4,4]);
+      drawMesh(meshes.box, mat4Model(0, 2.05, -5.6, 0, 0, 0, 11.4, 4.1, 0.24), textures.wall, [1,1,1], 0, 12, [4,2]);
+      drawWallWithDoor(0, 5.6, 11.4, 4.1, 0.24, 2.6, 2.8, true,  [0.95, 0.30, 0.28]); // North Door -> Syndicate Alcove
+      drawWallWithDoor(-5.6, 0, 11.4, 4.1, 0.24, 2.6, 2.8, false, [0.28, 0.85, 0.90]); // West Door -> Arcane Study
+      drawWallWithDoor(5.6, 0, 11.4, 4.1, 0.24, 2.6, 2.8, false, [1.0, 0.72, 0.40]);  // East Door -> Private Suite
+      drawMesh(meshes.box, mat4Model(0, 4.02, 0, 0, 0, 0, 3.2, 0.08, 0.3), textures.white, [0.82,0.92,1.0], 1.0, 8);
+
+      // Swinging 3D Heavy Punching Bag
+      const b = state.bag, pivY = 4.0;
+      const bagM = (ly, sx, sy, sz, m, tx, tn, sp) => {
+        const cX = Math.cos(b.angleX), sX = Math.sin(b.angleX), cZ = Math.cos(b.angleZ), sZ = Math.sin(b.angleZ);
+        drawMesh(m, mat4Model(b.x - ly*sZ, pivY + ly*cX*cZ, b.z + ly*sX, b.angleX, 0, b.angleZ, sx, sy, sz), tx, tn, 0, sp);
+      };
+      drawMesh(meshes.box, mat4Model(b.x, 3.98, b.z, 0, 0, 0, 0.38, 0.14, 0.38), textures.white, [0.3,0.34,0.4], 0, 48);
+      bagM(-0.55, 0.05, 1.1, 0.05, meshes.cyl, textures.white, [0.65,0.70,0.78], 64);
+      bagM(-1.82, 0.56, 1.42, 0.56, meshes.cyl, textures.leather, [1,1,1], 32);
+      bagM(-1.12, 0.56, 0.22, 0.56, meshes.sphere, textures.leather, [1,1,1], 32);
+      bagM(-2.52, 0.56, 0.22, 0.56, meshes.sphere, textures.leather, [1,1,1], 32);
+
+      // Weight Bench & Dumbbell Rack (X: 2.8, Z: -2.1)
+      drawMesh(meshes.box, mat4Model(2.4, 0.45, -2.1, 0, 0, 0, 0.5, 0.14, 1.3), textures.mat, [1,1,1], 0, 18);
+      drawMesh(meshes.box, mat4Model(3.3, 0.45, -2.1, 0, 0, 0, 0.45, 0.9, 1.4), textures.wall, [0.5,0.55,0.65], 0, 32);
+      for (const dz of [-2.5, -2.1, -1.7]) {
+        drawMesh(meshes.cyl, mat4Model(3.3, 0.96, dz, 0, 0, Math.PI/2, 0.14, 0.36, 0.14), textures.white, [0.6,0.65,0.75], 0, 64);
+      }
+
+      // --- ROOM 2: WESTERN ARCANE & BLACK-BOX STUDY (-13.2..-5.6, -5.0..5.0) ---
+      drawMesh(meshes.box, mat4Model(-9.4, -0.1, 0, 0, 0, 0, 7.6, 0.2, 10.0), textures.slate, [1,1,1], 0, 22, [4,5]);
+      drawMesh(meshes.box, mat4Model(-9.4, 4.15, 0, 0, 0, 0, 7.6, 0.2, 10.0), textures.wall, [0.75,0.85,0.95], 0, 12, [3,4]);
+      drawMesh(meshes.box, mat4Model(-13.2, 2.05, 0, 0, 0, 0, 0.24, 4.1, 10.0), textures.wall, [0.85,0.9,1.0], 0, 12, [4,2]);
+      drawMesh(meshes.box, mat4Model(-9.4, 2.05, 5.0, 0, 0, 0, 7.6, 4.1, 0.24), textures.wall, [0.85,0.9,1.0], 0, 12, [3,2]);
+      drawMesh(meshes.box, mat4Model(-9.4, 2.05, -5.0, 0, 0, 0, 7.6, 4.1, 0.24), textures.wall, [0.85,0.9,1.0], 0, 12, [3,2]);
+      drawMesh(meshes.box, mat4Model(-9.4, 4.02, 0, 0, 0, 0, 2.2, 0.08, 0.28), textures.white, [0.3,0.9,0.95], 1.1, 8);
+
+      // Cultivation Shrine (-9.6, 2.6)
+      drawMesh(meshes.box, mat4Model(-9.6, 0.22, 2.6, 0, 0, 0, 1.5, 0.44, 1.5), textures.wall, [0.85,0.92,1], 0, 24);
+      drawMesh(meshes.box, mat4Model(-9.6, 0.55, 2.6, 0, 0, 0, 1.0, 0.22, 1.0), textures.white, [0.22,0.82,0.55], 0.45, 48);
+      drawMesh(meshes.box, mat4Model(-9.6, 1.25 + Math.sin(t*2.2)*0.1, 2.6, 0.4, t*1.4, 0.4, 0.28, 0.46, 0.28), textures.white, [0.35,0.95,0.65], 0.9, 64);
+
+      // Redacted Black-Box Archive Terminal (-12.2, -0.4)
+      drawMesh(meshes.box, mat4Model(-12.2, 0.65, -0.4, 0, 0, 0, 0.72, 1.3, 1.1), textures.wall, [0.6,0.65,0.75], 0, 32);
+      const termCol = p.dualCoreUnlocked ? [0.25,0.78,1.0] : [0.95,0.62,0.12];
+      drawMesh(meshes.box, mat4Model(-11.82, 1.05, -0.4, 0, 0, 0, 0.06, 0.46, 0.84), textures.white, termCol, 0.9, 16);
+
+      // Forbidden Cultivation Bookshelf (-9.6, -4.2)
+      drawMesh(meshes.box, mat4Model(-9.6, 1.2, -4.2, 0, 0, 0, 2.8, 2.4, 0.55), textures.wood, [0.95,0.85,0.75], 0, 18, [2,2]);
+      for (let sy = 0.6; sy <= 1.8; sy += 0.6) {
+        drawMesh(meshes.box, mat4Model(-9.6, sy, -3.98, 0, 0, 0, 2.4, 0.28, 0.14), textures.white, [0.22,0.45,0.78], 0.12, 12);
+      }
+
+      // --- ROOM 3: EASTERN PRIVATE SUITE (+5.6..+13.2, -5.0..5.0) ---
+      drawMesh(meshes.box, mat4Model(9.4, -0.1, 0, 0, 0, 0, 7.6, 0.2, 10.0), textures.wood, [1.1,0.95,0.85], 0, 22, [4,5]);
+      drawMesh(meshes.box, mat4Model(9.4, 4.15, 0, 0, 0, 0, 7.6, 0.2, 10.0), textures.wall, [0.95,0.85,0.80], 0, 12, [3,4]);
+      drawMesh(meshes.box, mat4Model(13.2, 2.05, 0, 0, 0, 0, 0.24, 4.1, 10.0), textures.wall, [1.0,0.9,0.85], 0, 12, [4,2]);
+      drawMesh(meshes.box, mat4Model(9.4, 2.05, 5.0, 0, 0, 0, 7.6, 4.1, 0.24), textures.wall, [1.0,0.9,0.85], 0, 12, [3,2]);
+      drawMesh(meshes.box, mat4Model(9.4, 2.05, -5.0, 0, 0, 0, 7.6, 4.1, 0.24), textures.wall, [1.0,0.9,0.85], 0, 12, [3,2]);
+      drawMesh(meshes.box, mat4Model(9.4, 4.02, 0, 0, 0, 0, 2.2, 0.08, 0.28), textures.white, [1.0,0.75,0.45], 1.0, 8);
+
+      // Plush 3D Bed (Intimacy Stage Anchor at 10.5, 1.8)
+      drawMesh(meshes.box, mat4Model(10.5, 0.28, 1.8, 0, 0, 0, 2.2, 0.56, 2.6), textures.wood, [0.8,0.6,0.5], 0, 20);
+      drawMesh(meshes.box, mat4Model(10.5, 0.58, 1.8, 0, 0, 0, 2.05, 0.18, 2.45), textures.white, [0.72,0.18,0.28], 0.05, 14);
+      drawMesh(meshes.box, mat4Model(10.5, 0.72, 2.7, 0, 0, 0, 1.7, 0.16, 0.45), textures.white, [0.95,0.92,0.92], 0, 10);
+
+      // Weapon Display Rack (9.2, -4.2) & Elixir Counter (12.2, -1.8)
+      drawMesh(meshes.box, mat4Model(9.2, 1.1, -4.2, 0, 0, 0, 2.4, 2.2, 0.45), textures.wall, [0.55,0.6,0.7], 0, 32);
+      drawMesh(meshes.box, mat4Model(9.2, 1.3, -3.92, 0, 0, 0.35, 1.6, 0.07, 0.04), textures.white, [0.7,0.85,1.0], 0.45, 64);
+      drawMesh(meshes.box, mat4Model(12.2, 0.55, -1.8, 0, 0, 0, 0.85, 1.1, 2.2), textures.wood, [0.7,0.55,0.45], 0, 24);
+      drawMesh(meshes.cyl, mat4Model(12.0, 1.24, -1.5, 0, 0, 0, 0.14, 0.28, 0.14), textures.white, [0.2,0.9,0.5], 0.65, 64);
+      drawMesh(meshes.cyl, mat4Model(12.0, 1.24, -2.0, 0, 0, 0, 0.14, 0.28, 0.14), textures.white, [0.3,0.7,1.0], 0.65, 64);
+
+      // --- ROOM 4: NORTHERN SYNDICATE ALCOVE (-5.6..5.6, 5.6..12.6) ---
+      drawMesh(meshes.box, mat4Model(0, -0.1, 9.1, 0, 0, 0, 11.4, 0.2, 7.0), textures.slate, [0.85,0.8,0.82], 0, 20, [5,3]);
+      drawMesh(meshes.box, mat4Model(0, 4.15, 9.1, 0, 0, 0, 11.4, 0.2, 7.0), textures.wall, [0.7,0.7,0.75], 0, 10, [4,3]);
+      drawMesh(meshes.box, mat4Model(0, 2.05, 12.6, 0, 0, 0, 11.4, 4.1, 0.24), textures.wall, [0.9,0.8,0.82], 0, 12, [4,2]);
+      drawMesh(meshes.box, mat4Model(-5.6, 2.05, 9.1, 0, 0, 0, 0.24, 4.1, 7.0), textures.wall, [0.9,0.8,0.82], 0, 12, [3,2]);
+      drawMesh(meshes.box, mat4Model( 5.6, 2.05, 9.1, 0, 0, 0, 0.24, 4.1, 7.0), textures.wall, [0.9,0.8,0.82], 0, 12, [3,2]);
+      drawMesh(meshes.box, mat4Model(0, 4.02, 9.1, 0, 0, 0, 2.6, 0.08, 0.28), textures.white, [0.95,0.28,0.25], 1.0, 8);
+
+      // Syndicate Contraband Safe (3.4, 11.4)
+      drawMesh(meshes.box, mat4Model(3.4, 0.75, 11.4, 0, 0, 0, 1.2, 1.5, 0.9), textures.wall, [0.35,0.38,0.45], 0, 48);
+      drawMesh(meshes.box, mat4Model(3.4, 0.85, 10.92, 0, 0, 0, 0.25, 0.25, 0.08), textures.white, [0.95,0.25,0.25], 0.8, 32);
+
+      // --- RENDER ALL 3 ARTICULATED 3D NPCS ---
+      renderVespera3D(t);
+      renderGenericNPC3D(state.npcs.kaelen, textures.kaelenFace, [0.16, 0.20, 0.30], [0.55, 0.28, 0.85], [0.78, 0.82, 0.88], 1.0, t);
+      renderGenericNPC3D(state.npcs.jax,    textures.jaxFace,    [0.52, 0.12, 0.14], [0.18, 0.22, 0.28], [0.15, 0.16, 0.20], 1.15, t);
+    }
+
+    function updateNpcFacingAndRecoil(n) {
+      const p = state.player;
+      const desiredYaw = Math.atan2(p.x - n.x, p.z - n.z);
+      let dYaw = desiredYaw - n.currentYaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      n.currentYaw += dYaw * 0.08;
+    }
+
+    function renderVespera3D(t) {
+      const n = state.npcs.vespera;
+      updateNpcFacingAndRecoil(n);
+      const yaw = n.currentYaw, cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const breath = Math.sin(t * 2.1) * 0.012, sway = Math.sin(t * 1.8) * 0.04;
+      const kneelDrop = (n.submission >= 60 || n.intimacyActive) ? -0.42 : 0.0;
+
+      const part = (mesh, lx, ly, lz, rx, ry, rz, sx, syScale, sz, tex, tint, emissive = 0, spec = 28) => {
+        const tiltOffZ = (ly > 0.8 ? (ly - 0.8) * Math.sin(n.recoilTilt) : 0.0);
+        const wx = n.x + lx * cy + (lz + tiltOffZ) * sy;
+        const wy = Math.max(0.04, kneelDrop + ly);
+        const wz = n.z - lx * sy + (lz + tiltOffZ) * cy;
+        drawMesh(mesh, mat4Model(wx, wy, wz, rx + (ly > 0.8 ? n.recoilTilt : 0), yaw + ry, rz, sx, syScale, sz), tex, tint, emissive, spec);
+      };
+
+      const skin = [0.97, 0.86, 0.83], darkBlue = [0.10, 0.22, 0.45], azureSilk = [0.22, 0.52, 0.88], crystalBlue = [0.24, 0.65, 1.0];
+      // 1. 8-Head Anatomical Legs with Q-angle & Natural Standing Contrapposto
+      part(meshes.femLeg, -0.075, 0.48, 0.00, 0,0,0, 1,1,1, textures.white, skin, 0, 18); // Engaged straight leg
+      part(meshes.femLeg,  0.095, 0.48, 0.04, 0.08,0,-0.03, 1,1,1, textures.white, skin, 0, 18); // Free relaxed leg forward
+      part(meshes.sphere, -0.065, 0.04, 0.04, 0,0,0, 0.066,0.055,0.15, textures.white, darkBlue, 0, 42);
+      part(meshes.sphere,  0.102, 0.04, 0.08, 0,0,0, 0.066,0.055,0.15, textures.white, darkBlue, 0, 42);
+
+      // 2. Sculpted Female Hourglass Torso + High-Collar Halter Gown + Brooch
+      part(meshes.femTorso, 0, 1.12 + breath*0.5, 0, 0,0,-0.02, 1,1,1, textures.white, skin, 0, 18);
+      part(meshes.femGown,  0, 0.96 + breath*0.4, 0, 0,0,-0.015, 1,1,1, textures.white, darkBlue, 0, 38);
+      part(meshes.skirt, 0, 0.48, -0.01, 0,0.2,0, 0.48,0.82,0.34, textures.hair, [0.35,0.62,0.95], 0.06, 40);
+      part(meshes.cyl, 0, 1.40 + breath, 0.00, 0,0,0, 0.11,0.06,0.11, textures.white, darkBlue, 0, 48);
+      part(meshes.sphere, 0, 1.40 + breath, 0.056, 0,0,0, 0.032,0.042,0.022, textures.white, crystalBlue, 0.95, 64);
+
+      // 3. Proportional 3.5 H.U. Arms (deltoid->elbow->forearm taper->wrist) + Sheer Azure Sleeves
+      for (const sgn of [-1, 1]) {
+        const shY = sgn > 0 ? 1.07 : 1.05; // Contrapposto shoulder tilt
+        part(meshes.humanArm, 0.165*sgn, shY + breath, 0.01, 0.05,0,0.12*sgn, 1,1,1, textures.white, skin, 0, 18);
+        part(meshes.skirt, 0.23*sgn, shY - 0.03 - sway*0.18*sgn, -0.02, 0.12,0,0.18*sgn, 0.13,0.40,0.13, textures.hair, [0.45,0.78,1.0], 0.15, 48);
+      }
+      const headY = 1.58 + breath*0.4;
+      part(meshes.sphere, 0, headY, 0.01, 0,0,0, 0.16,0.215,0.19, textures.vesperaFace, [1,1,1], 0.08, 14);
+      part(meshes.sphere, 0, headY + 0.025, -0.02, 0,0,0, 0.18,0.22,0.21, textures.hair, [1,1,1], 0, 42);
+      part(meshes.skirt, 0, headY - 0.42, -0.14 + Math.sin(t*2.2)*0.03, 0.14,0,Math.sin(t*1.9)*0.06, 0.24,0.82,0.16, textures.hair, [1.0,1.05,1.18], 0.08, 48);
+      part(meshes.cyl, -0.095, headY - 0.16, 0.04, 0.08,0,0.12, 0.052,0.38,0.052, textures.hair, [1,1,1.1], 0.05, 40);
+      part(meshes.cyl,  0.095, headY - 0.16, 0.04, 0.08,0,-0.12,0.052,0.38,0.052, textures.hair, [1,1,1.1], 0.05, 40);
+      const flap = Math.sin(t*6.0)*0.25;
+      part(meshes.box, -0.105, headY + 0.07, 0.02, 0.2, 0.4+flap, 0.3, 0.07,0.06,0.014, textures.white, crystalBlue, 0.95, 64);
+      part(meshes.box, -0.09, headY + 0.10, -0.02, 0.2, -0.4-flap, -0.2, 0.06,0.05,0.014, textures.white, [0.45,0.82,1.0], 0.95, 64);
+      part(meshes.cyl, -0.09, headY - 0.08, 0.02, 0,0,Math.sin(t*2.4)*0.08, 0.018,0.10,0.018, textures.white, crystalBlue, 0.75, 64);
+      part(meshes.cyl,  0.09, headY - 0.08, 0.02, 0,0,-Math.sin(t*2.4)*0.08,0.018,0.10,0.018, textures.white, crystalBlue, 0.75, 64);
+      for (let i = 0; i < 4; i++) {
+        const a = t*(0.7+i*0.15) + i*1.57, bx = Math.cos(a)*(0.65+(i%2)*0.25), bz = Math.sin(a)*(0.65+(i%2)*0.25), by = 0.85+i*0.26+Math.sin(t*3+i)*0.12, wf = Math.sin(t*14+i*2)*0.65;
+        part(meshes.box, bx-0.02, by, bz, 0,wf,0.3, 0.06,0.045,0.008, textures.white, crystalBlue, 1.1, 64);
+        part(meshes.box, bx+0.02, by, bz, 0,-wf,-0.3, 0.06,0.045,0.008, textures.white, [0.55,0.88,1.0], 1.1, 64);
+      }
+    }
+
+    function renderGenericNPC3D(n, faceTex, coatCol, trimCol, hairCol, buildScale, t) {
+      updateNpcFacingAndRecoil(n);
+      const yaw = n.currentYaw, cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const breath = Math.sin(t * 2.0 + n.x) * 0.01;
+      const kneelDrop = (n.submission >= 60 || n.intimacyActive) ? -0.40 : 0.0;
+      const part = (mesh, lx, ly, lz, rx, ry, rz, sx, syS, sz, tex, tint, em = 0) => {
+        const tiltOffZ = (ly > 0.8 ? (ly - 0.8) * Math.sin(n.recoilTilt) : 0.0);
+        const wx = n.x + lx*cy + (lz+tiltOffZ)*sy;
+        const wy = Math.max(0.04, kneelDrop + ly);
+        const wz = n.z - lx*sy + (lz+tiltOffZ)*cy;
+        drawMesh(mesh, mat4Model(wx, wy, wz, rx+(ly>0.8?n.recoilTilt:0), yaw+ry, rz, sx*buildScale, syS, sz*buildScale), tex, tint, em, 24);
+      };
+      const skin = [0.88, 0.72, 0.65];
+      // Male 8-head anatomical legs + inverted-trapezoid torso + sculpted arms in contrapposto
+      part(meshes.maleLeg, -0.095, 0.48, 0.00, 0,0,0, 1,1,1, textures.white, [0.10,0.12,0.16]);
+      part(meshes.maleLeg,  0.105, 0.48, 0.05, 0.07,0,-0.02, 1,1,1, textures.white, [0.10,0.12,0.16]);
+      part(meshes.maleTorso, 0, 1.14 + breath, 0, 0,0,-0.015, 1,1,1, textures.white, coatCol);
+      part(meshes.box, 0, 1.24 + breath, 0.135, 0,0,0, 0.11,0.22,0.03, textures.white, trimCol, 0.4);
+      for (const sgn of [-1, 1]) {
+        part(meshes.humanArm, 0.215*sgn, 1.10 + breath, 0.01, 0.05,0,0.10*sgn, 1.18,1.05,1.18, textures.white, coatCol);
+      }
+      part(meshes.sphere, 0, 1.62 + breath*0.4, 0.01, 0,0,0, 0.17,0.22,0.20, faceTex, [1,1,1], 0.06);
+      part(meshes.sphere, 0, 1.66 + breath*0.4, -0.015, 0,0,0, 0.185,0.19,0.21, textures.white, hairCol);
+    }
+
+    // =========================================================================
+    // 4. 2D HUD OVERLAY (FPP GIFT VIEWMODEL, CROSSHAIR, 4-ROOM MINIMAP)
+    // =========================================================================
+    function drawHUDOverlay() {
+      const c = getThemeColors();
+      const w = hudCanvas.width, h = hudCanvas.height, p = state.player;
+      hctx.clearRect(0, 0, w, h);
+
+      const bobX = Math.cos(p.bobPhase * 0.5) * (p.sprinting ? 14 : 6);
+      const bobY = Math.abs(Math.sin(p.bobPhase)) * (p.sprinting ? 14 : 5);
+      const strikeThrust = p.strikeTimer > 0 ? Math.sin((p.strikeTimer / 0.22) * Math.PI) * 75 : 0;
+      const gx = w * 0.78 + bobX + (p.blocking ? -115 : 0) - strikeThrust * 0.4;
+      const gy = h * 0.78 + bobY + (p.blocking ? -45 : 0) - strikeThrust * 0.6;
+
+      hctx.save();
+      if (p.gift === 'Sword') {
+        hctx.translate(gx, gy); hctx.rotate(p.blocking ? -0.95 : -0.32 - (strikeThrust * 0.006));
+        const bg = hctx.createLinearGradient(-8, 0, 10, -200);
+        bg.addColorStop(0, '#94a3b8'); bg.addColorStop(0.5, '#f1f5f9'); bg.addColorStop(1, '#38bdf8');
+        hctx.fillStyle = bg; hctx.strokeStyle = 'rgba(56,189,248,0.85)'; hctx.lineWidth = 1.6;
+        hctx.beginPath(); hctx.moveTo(-7, 0); hctx.lineTo(-4, -180); hctx.lineTo(8, -205); hctx.lineTo(7, 0); hctx.closePath();
+        hctx.fill(); hctx.stroke();
+        hctx.fillStyle = '#e5b84b'; hctx.fillRect(-20, 0, 40, 10);
+        hctx.fillStyle = '#1e293b'; hctx.fillRect(-6, 10, 12, 50);
+      } else if (p.gift === 'Mind') {
+        hctx.translate(gx - 22, gy - 36); hctx.strokeStyle = 'rgba(192,132,252,0.88)'; hctx.lineWidth = 2.5;
+        hctx.beginPath(); hctx.arc(0, 0, 38 + Math.sin(state.time*4)*4, 0, Math.PI*2); hctx.stroke();
+        hctx.rotate(state.time*1.4); hctx.strokeRect(-22, -22, 44, 44);
+      } else if (p.gift === 'Magic') {
+        hctx.translate(gx - 22, gy - 34); hctx.strokeStyle = p.parryTimer > 0 ? c.warning : 'rgba(56,189,248,0.9)'; hctx.lineWidth = 2.2;
+        hctx.beginPath(); hctx.arc(0, 0, 42, 0, Math.PI*2); hctx.stroke();
+        hctx.rotate(-state.time*1.8); hctx.beginPath();
+        for (let k = 0; k < 6; k++) { const a = (k/6)*Math.PI*2; hctx.lineTo(Math.cos(a)*38, Math.sin(a)*38); }
+        hctx.closePath(); hctx.stroke();
+      } else {
+        hctx.translate(gx - 15, gy); hctx.fillStyle = '#334155'; hctx.strokeStyle = '#f59e0b'; hctx.lineWidth = 2.5;
+        hctx.fillRect(-35, -35, 70, 85); hctx.strokeRect(-35, -35, 70, 85);
+      }
+      hctx.restore();
+
+      hctx.strokeStyle = 'rgba(255,255,255,0.85)'; hctx.lineWidth = 1.5;
+      hctx.beginPath(); hctx.arc(w/2, h/2, p.dodging ? 14 : 3.5, 0, Math.PI*2); hctx.stroke();
+
+      // 4-Room Radar Minimap (X: -14..14, Z: -6..13)
+      const mw = 132, mh = 96, ox = w - mw - 12, oy = 12;
+      const toMM = (wx, wz) => [ox + ((14 - wx) / 28) * mw, oy + ((13 - wz) / 19) * mh];
+      hctx.fillStyle = 'rgba(10,14,22,0.84)'; hctx.fillRect(ox, oy, mw, mh);
+      hctx.strokeStyle = c.border; hctx.strokeRect(ox, oy, mw, mh);
+
+      // Room footprints on minimap
+      const drawRoomMM = (x0, x1, z0, z1) => {
+        const [ax, ay] = toMM(x1, z1), [bx, by] = toMM(x0, z0);
+        hctx.strokeStyle = 'rgba(148,163,184,0.35)'; hctx.strokeRect(ax, ay, bx - ax, by - ay);
+      };
+      drawRoomMM(-5.6, 5.6, -5.6, 5.6);
+      drawRoomMM(-13.2, -5.6, -5.0, 5.0);
+      drawRoomMM(5.6, 13.2, -5.0, 5.0);
+      drawRoomMM(-5.6, 5.6, 5.6, 12.6);
+
+      for (const ent of state.entities) {
+        const [ex, ey] = toMM(ent.x, ent.z);
+        hctx.fillStyle = ent.type === 'npc' ? '#38bdf8' : (ent.type === 'bag' ? '#ef4444' : (ent.type === 'shrine' ? c.success : (ent.type === 'bed' ? '#f472b6' : c.warning)));
+        hctx.fillRect(ex - 2.5, ey - 2.5, 5, 5);
+      }
+      const [px, py] = toMM(p.x, p.z);
+      hctx.fillStyle = '#ffffff'; hctx.beginPath(); hctx.arc(px, py, 3, 0, Math.PI*2); hctx.fill();
+      hctx.strokeStyle = '#ffffff'; hctx.beginPath(); hctx.moveTo(px, py);
+      hctx.lineTo(px + Math.sin(p.yaw)*10, py - Math.cos(p.yaw)*10); hctx.stroke();
+    }
+
+    // =========================================================================
+    // 5. PHYSICS, CURSOR FREE-LOOK, MULTI-NPC & MULTI-ITEM INTERACTIONS
+    // =========================================================================
+    function strikeAction() {
+      const p = state.player;
+      if (p.strikeTimer > 0 || p.stamina < 8) return;
+      p.stamina -= 8; p.strikeTimer = 0.22;
+
+      const distBag = Math.hypot(state.bag.x - p.x, state.bag.z - p.z);
+      if (distBag < 2.6) {
+        const dx = state.bag.x - p.x, dz = state.bag.z - p.z, len = Math.max(0.1, Math.hypot(dx, dz));
+        state.bag.velZ += (dx / len) * 3.4; state.bag.velX -= (dz / len) * 3.4;
+        const xpGain = Math.round(25 * getSynergyMultiplier());
+        grantTrainingXP(xpGain);
+        addLog(`Struck 3D Punching Bag! (+${xpGain} Technique XP & bag impulse)`);
+        return;
+      }
+
+      for (const npc of Object.values(state.npcs)) {
+        if (Math.hypot(npc.x - p.x, npc.z - p.z) < 2.0) {
+          npc.recoilVel -= 3.6;
+          npc.affinity = Math.max(0, npc.affinity - 6);
+          npc.submission = Math.min(100, npc.submission + 8);
+          state.activeNpcId = npc.id;
+          addLog(`Euphoria Reaction: ${npc.name} recoiled and recovered balance!`);
+          return;
+        }
+      }
+      addLog('Combat Strike (-8 Stamina)');
+    }
+
+    function updatePhysics(dt) {
+      state.time += dt;
+      const p = state.player, b = state.bag;
+
+      if (p.dodging) { p.dodgeTimer -= dt; if (p.dodgeTimer <= 0) p.dodging = false; }
+      if (p.parryTimer > 0) p.parryTimer = Math.max(0, p.parryTimer - dt);
+      if (p.strikeTimer > 0) p.strikeTimer = Math.max(0, p.strikeTimer - dt);
+
+      const k = 16.0, damp = 2.4;
+      b.velX += (-k * b.angleX - damp * b.velX) * dt;
+      b.velZ += (-k * b.angleZ - damp * b.velZ) * dt;
+      b.angleX = Math.max(-0.62, Math.min(0.62, b.angleX + b.velX * dt));
+      b.angleZ = Math.max(-0.62, Math.min(0.62, b.angleZ + b.velZ * dt));
+
+      for (const npc of Object.values(state.npcs)) {
+        npc.recoilVel += (-24.0 * npc.recoilTilt - 5.2 * npc.recoilVel) * dt;
+        npc.recoilTilt = Math.max(-0.42, Math.min(0.42, npc.recoilTilt + npc.recoilVel * dt));
+      }
+
+      const turnSpeed = 2.1;
+      if (state.keys['q'] || state.keys['arrowleft']) p.yaw -= turnSpeed * dt;
+      if (state.keys['e'] || state.keys['arrowright']) p.yaw += turnSpeed * dt;
+
+      let fwd = 0, strafe = 0;
+      if (state.keys['w'] || state.keys['arrowup']) fwd += 1;
+      if (state.keys['s'] || state.keys['arrowdown']) fwd -= 1;
+      if (state.keys['a']) strafe -= 1;
+      if (state.keys['d']) strafe += 1;
+
+      const moving = fwd !== 0 || strafe !== 0;
+      p.sprinting = moving && !!state.keys['shift'] && !p.crouched && p.stamina > 2;
+      if (p.sprinting) p.stamina = Math.max(0, p.stamina - 18 * dt);
+      else p.stamina = Math.min(100, p.stamina + 14 * dt);
+
+      const anyIntimacy = Object.values(state.npcs).some(n => n.intimacyActive);
+      const targetSpeed = p.crouched ? 2.1 : (p.sprinting ? 5.2 : 3.5);
+      const inputLen = Math.hypot(fwd, strafe);
+      const nf = inputLen > 0 ? fwd / inputLen : 0, ns = inputLen > 0 ? strafe / inputLen : 0;
+      const wishVX = (!anyIntimacy && moving) ? (-Math.sin(p.yaw)*nf - Math.cos(p.yaw)*ns) * targetSpeed : 0;
+      const wishVZ = (!anyIntimacy && moving) ? ( Math.cos(p.yaw)*nf - Math.sin(p.yaw)*ns) * targetSpeed : 0;
+      const rate = moving ? 11.5 : 6.8;
+      p.vx += (wishVX - p.vx) * Math.min(1, dt * rate);
+      p.vz += (wishVZ - p.vz) * Math.min(1, dt * rate);
+
+      if (canMoveTo(p.x + p.vx*dt, p.z)) p.x += p.vx*dt; else p.vx = 0;
+      if (canMoveTo(p.x, p.z + p.vz*dt)) p.z += p.vz*dt; else p.vz = 0;
+
+      const actualSpeed = Math.hypot(p.vx, p.vz);
+      if (p.grounded && actualSpeed > 0.15) p.bobPhase += dt * (actualSpeed * 2.7);
+      if (!p.grounded) {
+        p.vy -= 16.5 * dt;
+        p.jumpOffset += p.vy * dt;
+        if (p.jumpOffset <= 0) {
+          p.jumpOffset = 0;
+          p.vy = 0;
+          p.grounded = true;
+        }
+        p.y = (p.crouched ? 1.05 : 1.66) + p.jumpOffset;
+      } else {
+        const targetY = (p.crouched ? 1.05 : 1.66) + (actualSpeed > 0.2 ? Math.sin(p.bobPhase * 2) * 0.024 : 0);
+        p.y += (targetY - p.y) * Math.min(1, dt * 10);
+      }
+      p.camRoll += (strafe * (p.sprinting ? 0.032 : 0.018) - p.camRoll) * Math.min(1, dt * 7);
+
+      let best = null, bestDist = 2.8;
+      for (const ent of state.entities) {
+        const dx = ent.x - p.x, dz = ent.z - p.z, dist = Math.hypot(dx, dz);
+        if (dist < bestDist) {
+          let diff = Math.atan2(-dx, dz) - p.yaw;
+          while (diff > Math.PI) diff -= 2*Math.PI;
+          while (diff < -Math.PI) diff += 2*Math.PI;
+          if (Math.abs(diff) < 0.72) { best = ent; bestDist = dist; }
+        }
+      }
+      state.focusedEntity = best;
+      const pill = document.getElementById('promptPill'), ibtn = document.getElementById('interactBtn');
+      if (best) { pill.classList.remove('hidden'); pill.innerHTML = `[R] Interact: <strong>${best.label}</strong>`; ibtn.disabled = false; }
+      else { pill.classList.add('hidden'); ibtn.disabled = true; }
+    }
+
+    function getSynergyMultiplier() {
+      const t = TECH_INFO[state.player.tech];
+      return t && t.gift && t.gift === state.player.gift ? 1.5 : 1.0;
+    }
+
+    function grantTrainingXP(gain) {
+      const p = state.player;
+      p.techXP += gain;
+      if (p.techXP >= p.techRank * 100 && p.techRank < 10) {
+        p.techXP -= p.techRank * 100; p.techRank++;
+        addLog(`Technique Rank Up -> Rank ${p.techRank}`);
+      }
+      if (!p.bottleneck) {
+        p.essence = Math.min(p.essenceCap, p.essence + gain);
+        if (p.essence >= p.essenceCap) { p.bottleneck = true; addLog('Cultivation Bottleneck reached!'); }
+      }
+    }
+
+    function updateHUD() {
+      const p = state.player, n = state.npcs[state.activeNpcId];
+      document.getElementById('roomBadge').textContent = getCurrentRoomName(p.x, p.z);
+      document.getElementById('hpVal').textContent = `${Math.round(p.hp)}/100`;
+      document.getElementById('hpBar').style.width = `${p.hp}%`;
+      document.getElementById('stamVal').textContent = `${Math.round(p.stamina)}/100`;
+      document.getElementById('stamBar').style.width = `${p.stamina}%`;
+      document.getElementById('essVal').textContent = `${Math.round(p.essence)}/${p.essenceCap}`;
+      document.getElementById('essBar').style.width = `${Math.min(100, (p.essence / p.essenceCap) * 100)}%`;
+      document.getElementById('heatVal').textContent = `${Math.round(p.heat)}%`;
+      document.getElementById('heatBar').style.width = `${p.heat}%`;
+
+      let motion = 'IDLE';
+      if (!p.grounded) motion = 'AIRBORNE';
+      else if (p.dodging) motion = 'Combat.State.Dodging';
+      else if (p.strikeTimer > 0) motion = 'STRIKING';
+      else if (p.parryTimer > 0) motion = 'Combat.State.Parrying';
+      else if (p.blocking) motion = 'Combat.State.Blocking';
+      else if (p.crouched) motion = 'CROUCHING';
+      else if (p.sprinting) motion = 'SPRINTING';
+      document.getElementById('motionState').textContent = motion;
+
+      const syn = getSynergyMultiplier();
+      document.getElementById('synergyTag').textContent = syn > 1 ? '(+50% Synergy)' : '(1.0x)';
+      document.getElementById('realmBadge').textContent = p.dualCoreUnlocked
+        ? `Dual-Core: ${REALMS[p.realmTier]} + Circle ${p.circleRank}`
+        : (p.method === 'EasternDantian' ? `Dantian: ${REALMS[p.realmTier]}` : `Heart Circle: Rank ${Math.max(1, p.circleRank)}`);
+      document.getElementById('dualBadge').classList.toggle('hidden', !p.dualCoreUnlocked);
+      document.getElementById('npcInspectSelect').value = state.activeNpcId;
+
+      const npcKey = `${state.activeNpcId}:${[n.affinity,n.trust,n.respect,n.attraction,n.corruption,n.submission].map(Math.round).join(',')}`;
+      if (npcKey !== lastNpcStatsKey) {
+        lastNpcStatsKey = npcKey;
+        const stats = [['Affinity', n.affinity], ['Trust', n.trust], ['Respect', n.respect], ['Attraction', n.attraction], ['Corruption', n.corruption], ['Submission', n.submission]];
+        document.getElementById('npcStatsGrid').innerHTML = stats.map(([k, v]) =>
+          `<div class="p-1.5 rounded bg-[var(--background)] border border-[var(--border)] flex justify-between"><span class="text-[var(--muted-foreground)]">${k}</span><span>${Math.round(v)}</span></div>`
+        ).join('');
+      }
+      document.getElementById('notorietyReadout').textContent = `Notoriety: ${Math.round(p.notoriety)}`;
+      document.getElementById('corruptAlignReadout').textContent = `Corruption: ${Math.round(p.corruptionAlign)}`;
+      document.getElementById('techProgressReadout').textContent = `Tech Rank: ${p.techRank}`;
+    }
+
+    function setPanel(title, tag, bodyHtml, choices) {
+      document.getElementById('panelTitle').textContent = title;
+      document.getElementById('panelTag').textContent = tag;
+      document.getElementById('panelBody').innerHTML = bodyHtml;
+      const container = document.getElementById('panelChoices'); container.innerHTML = '';
+      choices.forEach(ch => {
+        const btn = document.createElement('button');
+        btn.className = 'text-left px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition text-xs';
+        btn.innerHTML = ch.label; btn.onclick = ch.onClick; container.appendChild(btn);
+      });
+    }
+
+    function openNPCInteraction(npcId, nodeId = 'intro') {
+      state.activeNpcId = npcId;
+      const p = state.player, n = state.npcs[npcId];
+
+      const lines = {
+        vespera: '"Silver Halo keeps this safehouse off the public grid. Tell me—are we trading favors, secrets, or something more intimate?"',
+        kaelen:  '"Aether Corp buried my Heart Circle logs after the containment breach. Keep your voice down—corporate auditors have eyes everywhere."',
+        jax:     '"Crimson Syndicate owns the alley north of here. Either you pay tribute, run a job, or test your bones against mine."'
+      };
+      const secretLines = {
+        vespera: '"The Guild Council and City Bureau are harvesting dual-core fragments. Check the Redacted Terminal in the Western Study."',
+        kaelen:  '"I hid the encrypted Dual-Core convergence equations on the Redacted Terminal in this very study—unlock it once your mastery hits Rank 2."',
+        jax:     '"The Syndicate safe behind me holds smuggled Aether shards and blackmail on the Mayor. Crack it if you dare take the Heat."'
+      };
+
+      if (nodeId === 'intro') {
+        setPanel(`${n.name} — ${n.role}`, 'NPC Dialogue', `<p>${lines[npcId]}</p>`, [
+          {
+            label: `<span class="font-mono text-[var(--primary)]">[${p.gift}]</span> Use your Innate ${p.gift} edge to extract hidden intel.`,
+            onClick: () => {
+              n.respect = Math.min(100, n.respect + 12); n.trust = Math.min(100, n.trust + 10);
+              p.hasHiddenRecords = true;
+              addLog(`[Gift.${p.gift}] check passed with ${n.name}!`);
+              openNPCInteraction(npcId, 'intel');
+            }
+          },
+          {
+            label: `Flirt / Press closer: "Drop the business act. Let's head to the Private Suite."`,
+            onClick: () => {
+              n.attraction = Math.min(100, n.attraction + 22); n.affinity = Math.min(100, n.affinity + 10);
+              addLog(`Flirted with ${n.name}: Attraction +22.`);
+              openNPCInteraction(npcId, 'private');
+            }
+          },
+          {
+            label: `<span class="font-mono text-[var(--warning)]">[Corrupt]</span> Offer illicit essence &amp; compromise their loyalty.`,
+            onClick: () => {
+              n.corruption = Math.min(100, n.corruption + 28);
+              p.corruptionAlign = Math.min(100, p.corruptionAlign + 8); p.notoriety = Math.min(100, p.notoriety + 6);
+              addLog(`Corrupted ${n.name} (+28 Corruption).`);
+              openNPCInteraction(npcId, 'corrupted');
+            }
+          },
+          {
+            label: `<span class="font-mono text-[var(--error)]">[Force / Coerce]</span> Subdue &amp; take compliance by force.`,
+            onClick: () => {
+              n.affinity = Math.max(0, n.affinity - 20); n.trust = Math.max(0, n.trust - 25);
+              n.submission = Math.min(100, n.submission + 60); n.corruption = Math.min(100, n.corruption + 15);
+              p.heat = Math.min(100, p.heat + 20); p.notoriety = Math.min(100, p.notoriety + 12); p.corruptionAlign = Math.min(100, p.corruptionAlign + 15);
+              addLog(`Coerced ${n.name}: Heat +20%, Submission +60.`);
+              startIntimacySimulator(npcId, 'Forced');
+            }
+          }
+        ]);
+      } else if (nodeId === 'intel') {
+        setPanel(`${n.name} — Hidden Agenda Intel`, 'Secret Uncovered', `<p>${secretLines[npcId]}</p>`, [
+          { label: 'Back', onClick: () => openNPCInteraction(npcId, 'intro') }
+        ]);
+      } else if (nodeId === 'private') {
+        const canConsensual = n.attraction >= 35;
+        setPanel(`${n.name} — Private Proposition`, 'Romance / Seduction', `<p>${canConsensual ? '"Alright. Meet me by the Private Suite bed—or right here."' : '"Earn a bit more attraction first."'}</p>`, [
+          ...(canConsensual ? [{ label: 'Initiate 3D FPP Intimate Scene (Consensual + Dual Cultivation)', onClick: () => startIntimacySimulator(npcId, 'Consensual') }] : []),
+          { label: 'Back', onClick: () => openNPCInteraction(npcId, 'intro') }
+        ]);
+      } else if (nodeId === 'corrupted') {
+        setPanel(`${n.name} — Compromised`, 'Corruption Path', `<p>"...Fine. Everyone in this city is corrupt anyway. I'm yours."</p>`, [
+          { label: 'Initiate 3D FPP Scene (Corrupted Bond)', onClick: () => startIntimacySimulator(npcId, 'Corrupted') },
+          { label: 'Back', onClick: () => openNPCInteraction(npcId, 'intro') }
+        ]);
+      }
+    }
+
+    function startIntimacySimulator(npcId, approach) {
+      const mode = document.getElementById('intimacyModeSelect').value;
+      const n = state.npcs[npcId], p = state.player;
+      n.intimacyActive = true; n.encounters++; p.dualCultivationBuff = true;
+      addLog(`UIntimacyComponent::StartIntimacyScene(NPC=${n.name}, Mode=${mode}, Approach=${approach})`);
+      const acts = ['Embrace / Synchronization', 'Intimate Act II', 'Dual Cultivation Resonance'];
+      state._intimacyChoices = [
+        ...acts.map(act => ({
+          label: `Switch Paired Montage Act: <span class="font-mono">${act}</span>`,
+          onClick: () => { n.act = act; renderIntimacyPanel(npcId, approach, mode); }
+        })),
+        {
+          label: 'Finish Scene &amp; Apply Post-Interaction Effects',
+          onClick: () => {
+            n.intimacyActive = false;
+            if (approach === 'Consensual') { n.affinity = Math.min(100, n.affinity + 8); n.trust = Math.min(100, n.trust + 6); }
+            p.essence = Math.min(p.essenceCap, p.essence + 50);
+            addLog(`Scene ended with ${n.name}. Dual Cultivation buff active (+25% XP).`);
+            openNPCInteraction(npcId, 'intro');
+          }
+        }
+      ];
+      renderIntimacyPanel(npcId, approach, mode);
+    }
+
+    function renderIntimacyPanel(npcId, approach, mode) {
+      const n = state.npcs[npcId];
+      const body = mode === 'FadeToBlack'
+        ? `<div class="p-3 rounded border border-[var(--border)] bg-[var(--background)] text-center italic">[Fade-To-Black] ${approach} scene with ${n.name}.</div>`
+        : `<div class="p-2.5 rounded border border-[var(--primary)] bg-[var(--background)] space-y-1"><div class="font-mono text-[var(--primary)]">AIntimacyStageActor :: ${n.name}</div><div>Approach: <strong>${approach}</strong> | Act: <strong>${n.act}</strong></div></div>`;
+      setPanel(`3D FPP Intimacy Stage (${n.name})`, 'Intimacy.State.Active', body, state._intimacyChoices);
+    }
+
+    function triggerInteract() {
+      const ent = state.focusedEntity;
+      if (!ent) return;
+      const p = state.player;
+      if (ent.type === 'npc') { openNPCInteraction(ent.id, 'intro'); return; }
+      if (ent.id === 'bag') {
+        const gain = Math.round(25 * getSynergyMultiplier() * (p.dualCultivationBuff ? 1.25 : 1));
+        setPanel('Heavy 3D Punching Bag', 'Combat Conditioning', `<p>Ceiling-mounted heavy bag. Strike for <strong class="font-mono">+${gain} XP</strong>.</p>`, [{ label: `Strike Bag (+${gain} XP)`, onClick: strikeAction }]);
+      } else if (ent.id === 'bench') {
+        const gain = Math.round(35 * (p.gift === 'Physical' ? 1.5 : 1.0));
+        setPanel('Weight Bench & Dumbbell Rack', 'Body Tempering', `<p>Condition physical strength &amp; poise.</p>`, [
+          { label: `Lift Weights (+${gain} XP, -15 Stamina)`, onClick: () => { if (p.stamina >= 15) { p.stamina -= 15; grantTrainingXP(gain); addLog(`Weight training (+${gain} XP)`); } } }
+        ]);
+      } else if (ent.id === 'shrine') {
+        const gain = Math.round(45 * getSynergyMultiplier() * (p.dualCultivationBuff ? 1.25 : 1));
+        setPanel('Cultivation & Leyline Shrine', p.dualCoreUnlocked ? 'Dual-Core' : p.method, `<p>Active Technique: <strong>${TECH_INFO[p.tech].name}</strong> (+${gain} XP/session)</p>`, [
+          { label: `Meditate (+${gain} XP &amp; Essence)`, onClick: () => { grantTrainingXP(gain); triggerInteract(); } },
+          ...(p.bottleneck ? [{ label: 'Attempt Realm / Heart Circle Breakthrough', onClick: () => { p.bottleneck = false; p.essence = 0; if (p.dualCoreUnlocked || p.method === 'EasternDantian') p.realmTier = Math.min(4, p.realmTier+1); if (p.dualCoreUnlocked || p.method === 'WesternHeartCircle') p.circleRank = Math.min(9, Math.max(2, p.circleRank+1)); p.essenceCap = Math.round(p.essenceCap*1.35); addLog('BREAKTHROUGH SUCCESSFUL!'); triggerInteract(); } }] : [])
+        ]);
+      } else if (ent.id === 'archive') {
+        const canUnlock = p.hasHiddenRecords && (p.techRank >= 2 || p.realmTier >= 1 || p.circleRank >= 2);
+        setPanel('Redacted Black-Box Terminal', 'Hidden Archive', `<p>Encrypted Guild &amp; Aether Corp Dual-Core convergence logs.</p><p class="text-[var(--muted-foreground)]">Records=${p.hasHiddenRecords?'Found':'Missing'} | Mastery=${p.techRank>=2||p.realmTier>=1||p.circleRank>=2?'Met':'Needs Rank 2/Tier 1+'}</p>`, [
+          ...(canUnlock && !p.dualCoreUnlocked ? [{ label: '<span class="text-[var(--primary)] font-semibold">Unlock Hidden Dual-Core (Dantian + Heart Circle)</span>', onClick: () => { p.dualCoreUnlocked = true; if (p.circleRank===0) p.circleRank=1; addLog('SECRET UNLOCKED: Dual-Class Cultivation!'); triggerInteract(); } }] : [])
+        ]);
+      } else if (ent.id === 'books') {
+        setPanel('Forbidden Cultivation Bookshelf', 'World Lore', `<p>Recovered notes comparing <strong>Eastern Dantian</strong> qi meridians with <strong>Western Heart Mana Circles</strong>—and rumors of an ancient Dual-Core convergence suppressed by the City Bureau.</p>`, [
+          { label: 'Study Forbidden Notes (+20 XP)', onClick: () => { grantTrainingXP(20); addLog('Studied forbidden manuals (+20 XP).'); } }
+        ]);
+      } else if (ent.id === 'bed') {
+        setPanel('Safehouse Bed (Rest & Intimacy Stage)', 'Private Suite', `<p>Rest to restore vitals and cool District Heat, or invite an NPC with high Affinity/Corruption.</p>`, [
+          { label: 'Sleep & Recover (Full HP/Stamina, -15% Heat)', onClick: () => { p.hp = 100; p.stamina = 100; p.heat = Math.max(0, p.heat - 15); addLog('Rested in Private Suite: HP/Stamina full, Heat -15%.'); } },
+          { label: 'Invite Vespera Vance to Bed (3D Stage)', onClick: () => startIntimacySimulator('vespera', state.npcs.vespera.corruption >= 40 ? 'Corrupted' : 'Consensual') }
+        ]);
+      } else if (ent.id === 'weapons') {
+        setPanel('Weapon & Gift Display Rack', 'Equipment', `<p>Switch active combat focus or inspect blades/relics.</p>`, [
+          ...['Sword','Mind','Magic','Physical'].map(g => ({ label: `Equip ${g} Focus`, onClick: () => { p.gift = g; document.getElementById('giftSelect').value = g; addLog(`Equipped ${g} focus from rack.`); } }))
+        ]);
+      } else if (ent.id === 'elixirs') {
+        setPanel('Elixir & Supplement Counter', 'Consumables', `<p>Brewed recovery vials and underworld stimulants.</p>`, [
+          { label: 'Drink Essence & Vitality Tonic (+40 Essence, +30 Stamina)', onClick: () => { p.essence = Math.min(p.essenceCap, p.essence + 40); p.stamina = Math.min(100, p.stamina + 30); addLog('Consumed Essence Tonic.'); } }
+        ]);
+      } else if (ent.id === 'safe') {
+        setPanel('Syndicate Contraband Safe', 'Crime / Heist', `<p>Crack the Crimson Syndicate safe for smuggled Aether shards (+65 Essence, raises Heat &amp; Notoriety).</p>`, [
+          { label: '<span class="text-[var(--error)]">[Crime] Crack Contraband Safe (+65 Essence, +18 Heat, +15 Notoriety)</span>', onClick: () => { p.essence = Math.min(p.essenceCap, p.essence + 65); p.heat = Math.min(100, p.heat + 18); p.notoriety = Math.min(100, p.notoriety + 15); addLog('Cracked Syndicate Safe! Heat +18%, Notoriety +15.'); } }
+        ]);
+      }
+    }
+
+    function performJump() {
+      const p = state.player;
+      const anyIntimacy = Object.values(state.npcs).some(n => n.intimacyActive);
+      if (!p.grounded || anyIntimacy) return;
+      if (p.crouched) p.crouched = false;
+      p.grounded = false;
+      p.vy = 5.3;
+      addLog('Jump (Space)');
+    }
+
+    function performDodge() {
+      const p = state.player;
+      if (p.dodging || p.stamina < 20) return;
+      p.stamina -= 20; p.dodging = true; p.dodgeTimer = 0.28;
+      const nx = p.x - Math.sin(p.yaw) * 1.1, nz = p.z + Math.cos(p.yaw) * 1.1;
+      if (canMoveTo(nx, p.z)) p.x = nx; if (canMoveTo(p.x, nz)) p.z = nz;
+      addLog('Directional Dodge (-20 Stamina, i-frames)');
+    }
+
+    // =========================================================================
+    // 6. LEFT-CLICK CAMERA DRAG + INPUT LISTENERS + LOOP
+    // =========================================================================
+    glCanvas.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      state.dragging = true;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+      glCanvas.focus();
+    });
+    window.addEventListener('mouseup', () => {
+      state.dragging = false;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!state.dragging) return;
+      state.player.yaw += (e.clientX - state.lastMouseX) * 0.007;
+      state.player.pitch = Math.max(-0.65, Math.min(0.65, state.player.pitch - (e.clientY - state.lastMouseY) * 0.005));
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+    });
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase(); state.keys[k] = true;
+      if (k === 'c') state.player.crouched = !state.player.crouched;
+      else if (k === ' ') { e.preventDefault(); performJump(); }
+      else if (k === 'v') { performDodge(); }
+      else if (k === 'f' && !state.player.blocking) { state.player.blocking = true; state.player.parryTimer = 0.25; }
+      else if (k === 'g') strikeAction();
+      else if (k === 'r') triggerInteract();
+    });
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase(); state.keys[k] = false;
+      if (k === 'f') { state.player.blocking = false; state.player.parryTimer = 0; }
+    });
+
+    document.querySelectorAll('[data-act]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.act, p = state.player;
+        if (act === 'turnL') p.yaw -= 0.3;
+        if (act === 'turnR') p.yaw += 0.3;
+        if (act === 'forward' || act === 'back') {
+          const dir = act === 'forward' ? 0.65 : -0.65;
+          const nx = p.x - Math.sin(p.yaw)*dir, nz = p.z + Math.cos(p.yaw)*dir;
+          if (canMoveTo(nx, p.z)) p.x = nx; if (canMoveTo(p.x, nz)) p.z = nz;
+        }
+      });
+    });
+
+    document.getElementById('crouchBtn').onclick = () => { state.player.crouched = !state.player.crouched; };
+    document.getElementById('jumpBtn').onclick = performJump;
+    document.getElementById('dodgeBtn').onclick = performDodge;
+    document.getElementById('parryBtn').onclick = () => { state.player.blocking = !state.player.blocking; if (state.player.blocking) state.player.parryTimer = 0.25; };
+    document.getElementById('strikeBtn').onclick = strikeAction;
+    document.getElementById('interactBtn').onclick = triggerInteract;
+    document.getElementById('npcInspectSelect').onchange = e => { state.activeNpcId = e.target.value; };
+    document.getElementById('giftSelect').onchange = e => { state.player.gift = e.target.value; };
+    document.getElementById('methodSelect').onchange = e => { state.player.method = e.target.value; };
+    document.getElementById('techSelect').onchange = e => { state.player.tech = e.target.value; };
+    document.getElementById('resetBtn').onclick = () => location.reload();
+    window.addEventListener('themechange', drawHUDOverlay);
+
+    if (initWebGL()) {
+      addLog('4-Room Compound ready. Hold Left-Click and drag on the 3D screen to move camera.');
+      let lastTs = performance.now();
+      const tick = ts => {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        updatePhysics(dt);
+        renderWebGLScene();
+        drawHUDOverlay();
+        updateHUD();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  </script>
+</body>
+</html>

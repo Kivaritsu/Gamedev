@@ -91,6 +91,9 @@ protected:
 	TObjectPtr<UInputAction> CrouchAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> DodgeAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
@@ -114,6 +117,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Motion|Inertia")
 	float BrakingDeceleration = 1100.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Motion|Inertia")
+	float JumpVelocity = 520.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Motion|Inertia")
 	float StrafeBankRollDegrees = 2.2f;
@@ -142,6 +148,8 @@ private:
 	void StartSprint();
 	void StopSprint();
 	void ToggleCrouch();
+	void HandleJumpStart();
+	void HandleJumpStop();
 	void PerformDirectionalDodge();
 	void EndDodgeState();
 	void StartBlockOrParry();

@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project: Modern Awakening — Full City Mode (6-District Open World)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-4">
+  <div class="max-w-7xl mx-auto space-y-3 min-w-0">
+
+    <!-- Header & City Status Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <div>
+          <h1 class="text-base font-semibold tracking-tight">Project: Modern Awakening — Full City Mode (6-District Open World)</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Hold Left-Click &amp; drag to look · Explore 6 corrupted districts · Day/Night cultivation cycle · Bribery, Factions &amp; FPP Combat</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span id="districtBadge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] font-mono">Safehouse Alley</span>
+          <span id="timeBadge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] font-mono">21:30 · Midnight (1.4x Ess)</span>
+          <span id="heatTierBadge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] font-mono">Heat: Clear</span>
+          <button id="advanceTimeBtn" class="px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">+3h Time</button>
+          <a href="demo_mode.html" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Enter Safehouse Interior</a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">1. Innate Gift</span>
+          <select id="giftSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+            <option value="Sword">Sword (Keen Edge · Blade)</option>
+            <option value="Mind">Mind (Third Eye · Psychic Ring)</option>
+            <option value="Magic">Magic (Arcane Conduit · Mana Circle)</option>
+            <option value="Physical">Physical (Iron Frame · Gauntlet)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">2. Cultivation Tradition</span>
+          <select id="methodSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+            <option value="EasternDantian">Eastern Martial (Dantian)</option>
+            <option value="WesternHeartCircle">Western Arcane (Heart Circle)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[var(--muted-foreground)] font-medium">3. Fast Travel District</span>
+          <select id="fastTravelSelect" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+            <option value="">-- Jump to District --</option>
+            <option value="safehouse">1. Safehouse &amp; Slum Alley</option>
+            <option value="plaza">2. Neon Plaza &amp; Silver Halo Club</option>
+            <option value="bureau">3. Public Hunter Bureau &amp; Dojos</option>
+            <option value="aether">4. Aether Corp R&amp;D Tower</option>
+            <option value="market">5. Black Market &amp; Underground</option>
+            <option value="shrine">6. Contaminated Outskirts Shrine</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <!-- Main Two-Column City Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+      <!-- Left: WebGL 3D City Viewport -->
+      <section class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 flex flex-col gap-2.5 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5 font-mono">
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">Left-Drag / Q·E: Look</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">WASD: Move</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">Shift: Sprint</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">Space: Jump</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">V: Dodge</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">F: Parry</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">G: Attack</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">R: Interact</span>
+          </div>
+          <span id="motionState" class="font-mono text-[var(--primary)]">IDLE</span>
+        </div>
+
+        <div class="relative w-full aspect-[16/9] rounded overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <canvas id="glCanvas" width="860" height="484" tabindex="0" class="w-full h-full block cursor-crosshair outline-none"></canvas>
+          <canvas id="hudCanvas" width="860" height="484" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+          <div id="promptPill" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded bg-[var(--card)] border border-[var(--primary)] text-xs font-medium shadow"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap gap-1.5">
+            <button data-act="forward" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">↑ Fwd</button>
+            <button data-act="back" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">↓ Back</button>
+            <button data-act="turnL" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">⟲ Yaw L</button>
+            <button data-act="turnR" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">⟳ Yaw R</button>
+            <button id="jumpBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Jump</button>
+            <button id="dodgeBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Dodge</button>
+            <button id="parryBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Parry</button>
+            <button id="strikeBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)]">Attack</button>
+          </div>
+          <button id="interactBtn" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium disabled:opacity-40" disabled>Interact</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[var(--border)] text-xs">
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>Health</span><span id="hpVal" class="font-mono">100/100</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="hpBar" class="h-full bg-[var(--success)]" style="width:100%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>Stamina</span><span id="stamVal" class="font-mono">100/100</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="stamBar" class="h-full bg-[var(--warning)]" style="width:100%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>Essence</span><span id="essVal" class="font-mono">0/300</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="essBar" class="h-full bg-[var(--primary)]" style="width:0%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[var(--muted-foreground)]"><span>District Heat</span><span id="heatVal" class="font-mono">0%</span></div>
+            <div class="h-1.5 rounded bg-[var(--secondary)] overflow-hidden mt-1"><div id="heatBar" class="h-full bg-[var(--error)]" style="width:0%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: District Interactions, 4-Faction Intel & Event Log -->
+      <aside class="lg:col-span-5 flex flex-col gap-3 min-w-0">
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <h2 id="panelTitle" class="text-sm font-semibold">Open-World City Sector (64m × 64m)</h2>
+            <span id="panelTag" class="text-xs font-mono text-[var(--muted-foreground)]">6 Corrupted Districts</span>
+          </div>
+          <div id="panelBody" class="text-xs space-y-2 text-[var(--muted-foreground)]">
+            <p>You stand on the main avenue outside your Safehouse. Explore all 6 districts or use the Fast Travel dropdown above:</p>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong class="text-[var(--foreground)]">Neon Plaza (East):</strong> Celebrity/Guild VIP front &amp; extortion contracts.</li>
+              <li><strong class="text-[var(--foreground)]">Hunter Bureau (NW):</strong> Public licensing desk, registered training, &amp; corrupt bribery.</li>
+              <li><strong class="text-[var(--foreground)]">Aether Corp Tower (NE):</strong> Western Heart Circle lab hiding Dual-Core fragments.</li>
+              <li><strong class="text-[var(--foreground)]">Black Market (SW):</strong> Illicit manuals, contraband fence, &amp; Syndicate jobs.</li>
+              <li><strong class="text-[var(--foreground)]">Outskirts Shrine (SE):</strong> Hostile Rogue Cultivator combat (`G`) &amp; Nighttime Essence Hotspot!</li>
+            </ul>
+          </div>
+          <div id="panelChoices" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- 4-Faction Public Reputation vs Hidden Intel -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2 text-xs">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-1">
+            <span class="font-semibold">4 Corrupted Factions (Public Rep / Hidden Intel)</span>
+            <span id="realmReadout" class="font-mono text-[var(--primary)]">Tier 0 · Credits: 250</span>
+          </div>
+          <div id="factionGrid" class="grid grid-cols-2 gap-2 font-mono"></div>
+        </div>
+
+        <!-- City Event Log -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1.5 text-xs">
+          <div class="font-semibold border-b border-[var(--border)] pb-1">City &amp; Combat Event Log</div>
+          <div id="eventLog" class="font-mono space-y-1 max-h-36 overflow-y-auto text-[var(--muted-foreground)]"></div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 6-DISTRICT CITY STATE, FACTIONS, TIME OF DAY & ROGUE COMBAT
+    // =========================================================================
+    const state = {
+      player: {
+        x: 0.0, y: 1.72, z: -13.5, vx: 0.0, vy: 0.0, vz: 0.0, jumpOffset: 0.0, grounded: true, yaw: 0.0, pitch: 0.02, camRoll: 0.0,
+        sprinting: false, dodging: false, dodgeTimer: 0, blocking: false, parryTimer: 0, strikeTimer: 0, bobPhase: 0,
+        hp: 100, stamina: 100, essence: 0, essenceCap: 300, realmTier: 0, credits: 250,
+        gift: 'Sword', method: 'EasternDantian', heat: 0, notoriety: 0, dualRecords: 0
+      },
+      timeHours: 21.5, // Starts at Midnight (1.4x Cultivation boost)
+      factions: {
+        CityBureau:       { name: 'City Bureau',       rep: 0,  intel: 0 },
+        SilverHaloGuild:  { name: 'Silver Halo Guild', rep: 5,  intel: 10 },
+        AetherCorpRND:    { name: 'Aether Corp R&D',   rep: 0,  intel: 0 },
+        CrimsonSyndicate: { name: 'Crimson Syndicate', rep: 0,  intel: 15 }
+      },
+      rogue: { x: 18.0, z: -15.5, hp: 100, maxHp: 100, attackCD: 2.2, staggerTimer: 0, alive: true, respawnTimer: 0 },
+      patrol: { x: -4.0, z: 4.0, dir: 1 },
+      interactables: [
+        { id: 'safehouse_door', label: 'Safehouse Compound Door (Enter Interior)', x: 0.0, z: -17.0, type: 'door' },
+        { id: 'neon_fixer',     label: 'Silver Halo VIP Club Promoter',            x: 11.5, z: 0.0, type: 'npc' },
+        { id: 'bureau_desk',    label: 'Public Hunter Bureau Terminal (Bribe/Jobs)', x: -11.5, z: 16.5, type: 'bureau' },
+        { id: 'aether_guard',   label: 'Aether Corp R&D Security Gate',            x: 12.0, z: 16.0, type: 'aether' },
+        { id: 'market_broker',  label: 'Black Market Manual & Contraband Broker',  x: -13.0, z: -15.5, type: 'market' },
+        { id: 'shrine_node',    label: 'Outskirts Spirit Anomaly Shrine',          x: 19.0, z: -18.0, type: 'shrine' },
+        { id: 'rogue_enemy',    label: 'Hostile Rogue Cultivator (Combat: G)',     x: 18.0, z: -15.5, type: 'enemy' }
+      ],
+      keys: {}, dragging: false, lastMouseX: 0, lastMouseY: 0, focused: null, time: 0
+    };
+
+    const BUILDINGS = [
+      [-5.5, 5.5, -25.0, -17.4],   // D1 Safehouse Building
+      [12.0, 24.0, -7.0, 7.0],     // D2 Neon Plaza VIP Club
+      [-25.0, -11.5, 11.0, 23.0],  // D3 Hunter Bureau
+      [12.0, 25.0, 11.5, 24.5],    // D4 Aether Corp R&D Megatower
+      [-25.0, -13.0, -21.0, -11.0] // D5 Black Market Block
+    ];
+
+    const FAST_TRAVEL = {
+      safehouse: [0.0, -13.5, 0.0],
+      plaza:     [8.5, 0.0, -Math.PI/2],
+      bureau:    [-8.5, 16.5, Math.PI/2],
+      aether:    [9.0, 16.0, -Math.PI/2],
+      market:    [-9.5, -15.5, Math.PI/2],
+      shrine:    [14.5, -15.5, -Math.PI/2]
+    };
+
+    const glCanvas = document.getElementById('glCanvas');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const hctx = hudCanvas.getContext('2d');
+    const logEl = document.getElementById('eventLog');
+
+    function addLog(msg) {
+      const d = document.createElement('div'); d.textContent = `> ${msg}`;
+      logEl.prepend(d); while (logEl.children.length > 26) logEl.removeChild(logEl.lastChild);
+    }
+
+    function canMoveTo(x, z) {
+      if (x < -29 || x > 29 || z < -29 || z > 29) return false;
+      const pad = 0.55;
+      for (const [x0, x1, z0, z1] of BUILDINGS) {
+        if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) return false;
+      }
+      return true;
+    }
+
+    function getDistrictName(x, z) {
+      if (x > 7 && z > 7) return 'Aether Corp R&D Tower';
+      if (x < -7 && z > 7) return 'Public Hunter Bureau';
+      if (x < -7 && z < -7) return 'Black Market & Underground';
+      if (x > 7 && z < -7) return 'Outskirts Spirit Shrine';
+      if (x > 7) return 'Neon Plaza & VIP Strip';
+      if (z < -8) return 'Safehouse & Slum Alley';
+      return 'Central Midtown Avenue';
+    }
+
+    function getTimeInfo() {
+      const h = state.timeHours;
+      if (h >= 5 && h < 8)  return { name: 'Dawn',     mult: 1.10, sky: [0.22, 0.16, 0.28], sun: [0.95, 0.65, 0.55], amb: 0.38 };
+      if (h >= 8 && h < 18) return { name: 'Day',      mult: 1.00, sky: [0.24, 0.38, 0.58], sun: [0.98, 0.95, 0.90], amb: 0.55 };
+      if (h >= 18 && h < 21)return { name: 'Dusk',     mult: 1.15, sky: [0.16, 0.11, 0.22], sun: [0.85, 0.45, 0.48], amb: 0.34 };
+      return                       { name: 'Midnight', mult: 1.40, sky: [0.03, 0.05, 0.10], sun: [0.35, 0.52, 0.90], amb: 0.22 };
+    }
+
+    // =========================================================================
+    // 2. WEBGL 1.0 CITY ENGINE
+    // =========================================================================
+    const gl = glCanvas.getContext('webgl', { antialias: true });
+    let prog = null, loc = {}, boxMesh = null, texWhite = null, texAsphalt = null;
+
+    const VS = `attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUV;
+      uniform mat4 uProj, uView, uModel; varying vec3 vW, vN; varying vec2 vUV;
+      void main(){ vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz; vN = normalize(mat3(uModel)*aNorm); vUV = aUV; gl_Position = uProj * uView * w; }`;
+    const FS = `precision mediump float; varying vec3 vW, vN; varying vec2 vUV;
+      uniform sampler2D uTex; uniform vec3 uTint, uCamPos, uSkyCol, uSunCol; uniform float uEmissive, uAmb; uniform vec2 uUVScale;
+      vec3 ptLight(vec3 lp, vec3 lc, float r, vec3 N, vec3 base){
+        vec3 L = lp - vW; float d = length(L); L /= max(d,0.01);
+        float att = clamp(1.0 - d/r, 0.0, 1.0);
+        return base * max(dot(N,L), 0.0) * lc * (att*att);
+      }
+      void main(){
+        vec3 base = texture2D(uTex, vUV * uUVScale).rgb * uTint;
+        if(uEmissive > 0.01){ gl_FragColor = vec4(base * (1.0 + uEmissive), 1.0); return; }
+        vec3 N = normalize(vN);
+        float sunDiff = max(dot(N, normalize(vec3(0.4, 0.85, 0.35))), 0.0);
+        vec3 col = base * (uAmb + sunDiff * 0.45 * uSunCol);
+        col += ptLight(vec3(0.0, 4.5, -14.0), vec3(0.4, 0.8, 1.0), 18.0, N, base);
+        col += ptLight(vec3(12.0, 6.0, 0.0),  vec3(1.0, 0.28, 0.65), 22.0, N, base);
+        col += ptLight(vec3(-12.0, 5.0, 16.0),vec3(0.3, 0.85, 1.0), 22.0, N, base);
+        col += ptLight(vec3(16.0, 8.0, 16.0), vec3(0.35, 0.75, 1.0), 26.0, N, base);
+        col += ptLight(vec3(-13.0, 4.5,-15.0),vec3(1.0, 0.65, 0.25), 18.0, N, base);
+        col += ptLight(vec3(19.0, 3.0, -18.0),vec3(0.2, 0.95, 0.58), 16.0, N, base);
+        float fog = clamp((length(uCamPos - vW) - 18.0) / 48.0, 0.0, 0.88);
+        gl_FragColor = vec4(mix(col, uSkyCol, fog), 1.0);
+      }`;
+
+    function initGL() {
+      const c = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+      prog = gl.createProgram(); gl.attachShader(prog, c(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, c(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog); gl.useProgram(prog);
+      loc = {
+        aPos: gl.getAttribLocation(prog,'aPos'), aNorm: gl.getAttribLocation(prog,'aNorm'), aUV: gl.getAttribLocation(prog,'aUV'),
+        uProj: gl.getUniformLocation(prog,'uProj'), uView: gl.getUniformLocation(prog,'uView'), uModel: gl.getUniformLocation(prog,'uModel'),
+        uTex: gl.getUniformLocation(prog,'uTex'), uTint: gl.getUniformLocation(prog,'uTint'), uCamPos: gl.getUniformLocation(prog,'uCamPos'),
+        uSkyCol: gl.getUniformLocation(prog,'uSkyCol'), uSunCol: gl.getUniformLocation(prog,'uSunCol'), uEmissive: gl.getUniformLocation(prog,'uEmissive'),
+        uAmb: gl.getUniformLocation(prog,'uAmb'), uUVScale: gl.getUniformLocation(prog,'uUVScale')
+      };
+      gl.enable(gl.DEPTH_TEST);
+
+      const mkTex = (sz, fn) => {
+        const cv = document.createElement('canvas'); cv.width = sz; cv.height = sz; fn(cv.getContext('2d'), sz);
+        const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        return t;
+      };
+      texWhite = mkTex(4, (g,s)=>{ g.fillStyle='#fff'; g.fillRect(0,0,s,s); });
+      texAsphalt = mkTex(256, (g,s)=>{
+        g.fillStyle='#191d28'; g.fillRect(0,0,s,s);
+        g.strokeStyle='#2c3447'; g.lineWidth=3; g.strokeRect(1,1,s-2,s-2);
+        g.fillStyle='#3b4254'; g.fillRect(s/2-3, 12, 6, s/2-24);
+      });
+
+      const p=[], n=[], u=[], idx=[];
+      [{d:[0,0,1],u:[0,1,0],r:[1,0,0]},{d:[0,0,-1],u:[0,1,0],r:[-1,0,0]},{d:[1,0,0],u:[0,1,0],r:[0,0,-1]},
+       {d:[-1,0,0],u:[0,1,0],r:[0,0,1]},{d:[0,1,0],u:[0,0,-1],r:[1,0,0]},{d:[0,-1,0],u:[0,0,1],r:[1,0,0]}].forEach((f,fi)=>{
+        const b=fi*4;
+        for(const[rx,ry,su,sv]of[[-0.5,-0.5,0,1],[0.5,-0.5,1,1],[0.5,0.5,1,0],[-0.5,0.5,0,0]]){
+          p.push(f.d[0]*0.5+f.r[0]*rx+f.u[0]*ry, f.d[1]*0.5+f.r[1]*rx+f.u[1]*ry, f.d[2]*0.5+f.r[2]*rx+f.u[2]*ry);
+          n.push(...f.d); u.push(su,sv);
+        }
+        idx.push(b,b+1,b+2,b,b+2,b+3);
+      });
+      const mkB = (t,a,T)=>{const b=gl.createBuffer(); gl.bindBuffer(t,b); gl.bufferData(t,new T(a),gl.STATIC_DRAW); return b;};
+      boxMesh = { pos:mkB(gl.ARRAY_BUFFER,p,Float32Array), norm:mkB(gl.ARRAY_BUFFER,n,Float32Array), uv:mkB(gl.ARRAY_BUFFER,u,Float32Array), idx:mkB(gl.ELEMENT_ARRAY_BUFFER,idx,Uint16Array), count:idx.length };
+      return true;
+    }
+
+    function mat4Persp(fov, asp, n, f){ const k=1/Math.tan(fov/2), nf=1/(n-f); return new Float32Array([k/asp,0,0,0, 0,k,0,0, 0,0,(f+n)*nf,-1, 0,0,2*f*n*nf,0]); }
+    function mat4View(px, py, pz, yaw, pitch, roll){
+      const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch), cr=Math.cos(roll), sr=Math.sin(roll);
+      const fwd=[-sy*cp, sp, cy*cp], br=[-cy, 0, -sy], za=[-fwd[0],-fwd[1],-fwd[2]];
+      const bu=[za[1]*br[2]-za[2]*br[1], za[2]*br[0]-za[0]*br[2], za[0]*br[1]-za[1]*br[0]];
+      const xa=[br[0]*cr+bu[0]*sr, br[1]*cr+bu[1]*sr, br[2]*cr+bu[2]*sr], ya=[bu[0]*cr-br[0]*sr, bu[1]*cr-br[1]*sr, bu[2]*cr-br[2]*sr];
+      return new Float32Array([xa[0],ya[0],za[0],0, xa[1],ya[1],za[1],0, xa[2],ya[2],za[2],0, -(xa[0]*px+xa[1]*py+xa[2]*pz), -(ya[0]*px+ya[1]*py+ya[2]*pz), -(za[0]*px+za[1]*py+za[2]*pz), 1]);
+    }
+    function mat4M(tx, ty, tz, ry, sx, sy, sz){
+      const c=Math.cos(ry), s=Math.sin(ry);
+      return new Float32Array([c*sx,0,-s*sx,0, 0,sy,0,0, s*sz,0,c*sz,0, tx,ty,tz,1]);
+    }
+
+    function drawBox(tx, ty, tz, sx, sy, sz, tint, em = 0, tex = texWhite, uvS = [1,1], ry = 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, boxMesh.pos); gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, boxMesh.norm); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, boxMesh.uv); gl.enableVertexAttribArray(loc.aUV); gl.vertexAttribPointer(loc.aUV,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, boxMesh.idx);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc.uTex,0);
+      gl.uniformMatrix4fv(loc.uModel, false, mat4M(tx, ty, tz, ry, sx, sy, sz));
+      gl.uniform3fv(loc.uTint, tint); gl.uniform1f(loc.uEmissive, em); gl.uniform2fv(loc.uUVScale, uvS);
+      gl.drawElements(gl.TRIANGLES, boxMesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    function renderCity() {
+      const p = state.player, ti = getTimeInfo(), t = state.time;
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.clearColor(...ti.sky, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      gl.uniformMatrix4fv(loc.uProj, false, mat4Persp(p.sprinting ? 1.12 : 1.0, glCanvas.width/glCanvas.height, 0.1, 95.0));
+      gl.uniformMatrix4fv(loc.uView, false, mat4View(p.x, p.y, p.z, p.yaw, p.pitch, p.camRoll));
+      gl.uniform3f(loc.uCamPos, p.x, p.y, p.z);
+      gl.uniform3fv(loc.uSkyCol, ti.sky);
+      gl.uniform3fv(loc.uSunCol, ti.sun);
+      gl.uniform1f(loc.uAmb, ti.amb);
+
+      // Asphalt Ground + Quadrant Sidewalk Pads + Overhead Monorail Skybridge
+      drawBox(0, -0.15, 0, 64, 0.3, 64, [1,1,1], 0, texAsphalt, [16,16]);
+      for (const [bx, bz] of [[-16,-16],[16,-16],[-16,16],[16,16]]) drawBox(bx, 0.08, bz, 20, 0.16, 20, [0.22,0.25,0.32]);
+      drawBox(0, 7.5, 4.0, 62, 0.9, 2.8, [0.22,0.26,0.34]);
+      for (const px of [-20, 0, 20]) drawBox(px, 3.75, 4.0, 1.1, 7.5, 1.1, [0.20,0.24,0.30]);
+
+      // District 1: Safehouse Exterior (Door glowing cyan)
+      drawBox(0, 3.5, -21.2, 11.0, 7.0, 7.5, [0.20,0.24,0.32]);
+      drawBox(0, 1.2, -17.35, 1.8, 2.4, 0.18, [0.35,0.75,1.0], 0.55);
+      drawBox(0, 3.2, -17.3, 3.4, 0.45, 0.12, [0.25,0.85,1.0], 1.2);
+
+      // District 2: Neon Plaza & Silver Halo VIP Club
+      drawBox(18, 8.0, 0, 12.0, 16.0, 14.0, [0.18,0.20,0.28]);
+      drawBox(11.85, 7.0, 0, 0.2, 3.2, 6.2, [0.95,0.22,0.65], 1.3);
+
+      // District 3: Public Hunter Bureau & Dojos
+      drawBox(-18.2, 7.5, 17, 13.5, 15.0, 12.0, [0.22,0.25,0.33]);
+      drawBox(-11.3, 5.0, 17, 0.2, 1.2, 5.5, [0.25,0.82,1.0], 1.2);
+
+      // District 4: Aether Corp R&D Megatower
+      drawBox(18.5, 16.0, 18.0, 13.0, 32.0, 13.0, [0.15,0.18,0.26]);
+      for (const wy of [6, 12, 18, 24]) drawBox(18.5, wy, 18.0, 13.2, 0.35, 13.2, [0.25,0.78,1.0], 1.1);
+
+      // District 5: Black Market Alley
+      drawBox(-19.0, 4.5, -16.0, 12.0, 9.0, 10.0, [0.18,0.16,0.20]);
+      drawBox(-12.9, 3.2, -16.0, 0.15, 0.5, 4.0, [1.0,0.68,0.24], 1.2);
+
+      // District 6: Outskirts Spirit Shrine
+      drawBox(19.0, 0.4, -18.0, 4.5, 0.8, 4.5, [0.26,0.32,0.36]);
+      drawBox(19.0, 2.2 + Math.sin(t*2.0)*0.15, -18.0, 0.85, 2.8, 0.85, [0.2,0.95,0.58], 1.4, texWhite, [1,1], t*0.8);
+
+      // Streetlamps
+      for (const lx of [-8, 8]) for (const lz of [-12, 12]) {
+        drawBox(lx, 2.2, lz, 0.14, 4.4, 0.14, [0.25,0.28,0.35]);
+        drawBox(lx, 4.45, lz, 0.45, 0.2, 0.45, [1.0,0.76,0.38], 1.4);
+      }
+
+      // NPCs & Hostile Rogue Cultivator + Heat Patrol
+      const drawNPC = (nx, nz, col, accent) => {
+        drawBox(nx, 0.85, nz, 0.48, 1.35, 0.32, col);
+        drawBox(nx, 1.68, nz, 0.26, 0.30, 0.26, [0.92,0.78,0.72]);
+        drawBox(nx, 1.15, nz - 0.18, 0.22, 0.32, 0.05, accent, 0.7);
+      };
+      drawNPC(11.5, 0.0, [0.16,0.32,0.65], [0.95,0.3,0.7]);   // Neon VIP Promoter
+      drawNPC(-11.5, 16.5, [0.22,0.28,0.40], [0.25,0.85,1.0]); // Bureau Officer
+      drawNPC(12.0, 16.0, [0.14,0.16,0.24], [0.3,0.75,1.0]);  // Aether Guard
+      drawNPC(-13.0, -15.5, [0.35,0.16,0.16], [1.0,0.65,0.2]); // Black Market Broker
+
+      // Hostile Rogue Cultivator in District 6
+      if (state.rogue.alive) {
+        const rc = state.rogue.staggerTimer > 0 ? [1.0, 0.85, 0.2] : [0.58, 0.12, 0.18];
+        drawNPC(state.rogue.x, state.rogue.z, rc, [1.0, 0.25, 0.25]);
+      }
+      // Heat-triggered Corrupt City Patrol
+      if (p.heat >= 25) {
+        drawNPC(state.patrol.x, state.patrol.z, [0.12, 0.18, 0.32], [1.0, 0.2, 0.2]);
+      }
+    }
+
+    // =========================================================================
+    // 3. HUD OVERLAY (GIFT VIEWMODEL, CROSSHAIR, FULL CITY MINIMAP)
+    // =========================================================================
+    function drawHUD() {
+      const w = hudCanvas.width, h = hudCanvas.height, p = state.player;
+      hctx.clearRect(0, 0, w, h);
+
+      const bobX = Math.cos(p.bobPhase * 0.5) * (p.sprinting ? 14 : 6);
+      const bobY = Math.abs(Math.sin(p.bobPhase)) * (p.sprinting ? 14 : 5);
+      const thrust = p.strikeTimer > 0 ? Math.sin((p.strikeTimer/0.22)*Math.PI)*75 : 0;
+      const gx = w * 0.78 + bobX + (p.blocking ? -115 : 0) - thrust*0.4;
+      const gy = h * 0.78 + bobY + (p.blocking ? -45 : 0) - thrust*0.6;
+
+      hctx.save();
+      if (p.gift === 'Sword') {
+        hctx.translate(gx, gy); hctx.rotate(p.blocking ? -0.95 : -0.32 - thrust*0.006);
+        hctx.fillStyle = '#e2e8f0'; hctx.strokeStyle = '#38bdf8'; hctx.lineWidth = 1.6;
+        hctx.beginPath(); hctx.moveTo(-7,0); hctx.lineTo(-4,-180); hctx.lineTo(8,-205); hctx.lineTo(7,0); hctx.closePath(); hctx.fill(); hctx.stroke();
+      } else if (p.gift === 'Mind') {
+        hctx.translate(gx-22, gy-36); hctx.strokeStyle = '#c084fc'; hctx.lineWidth = 2.5;
+        hctx.beginPath(); hctx.arc(0,0,38,0,Math.PI*2); hctx.stroke();
+      } else if (p.gift === 'Magic') {
+        hctx.translate(gx-22, gy-34); hctx.strokeStyle = p.parryTimer>0 ? '#f59e0b' : '#38bdf8'; hctx.lineWidth = 2.2;
+        hctx.beginPath(); hctx.arc(0,0,42,0,Math.PI*2); hctx.stroke();
+      } else {
+        hctx.translate(gx-15, gy); hctx.fillStyle = '#334155'; hctx.strokeStyle = '#f59e0b'; hctx.lineWidth = 2.5;
+        hctx.fillRect(-35,-35,70,85); hctx.strokeRect(-35,-35,70,85);
+      }
+      hctx.restore();
+
+      hctx.strokeStyle = 'rgba(255,255,255,0.85)'; hctx.lineWidth = 1.5;
+      hctx.beginPath(); hctx.arc(w/2, h/2, p.dodging ? 14 : 3.5, 0, Math.PI*2); hctx.stroke();
+
+      // City Radar Minimap (-30..30)
+      const sz = 112, ox = w - sz - 12, oy = 12;
+      const toMM = (wx, wz) => [ox + ((30 - wx)/60)*sz, oy + ((30 - wz)/60)*sz];
+      hctx.fillStyle = 'rgba(10,14,22,0.84)'; hctx.fillRect(ox, oy, sz, sz);
+      hctx.strokeStyle = '#334155'; hctx.strokeRect(ox, oy, sz, sz);
+      for (const ent of state.interactables) {
+        if (ent.id === 'rogue_enemy' && !state.rogue.alive) continue;
+        const [ex, ey] = toMM(ent.x, ent.z);
+        hctx.fillStyle = ent.type === 'enemy' ? '#ef4444' : (ent.type === 'shrine' ? '#22c55e' : (ent.type === 'door' ? '#38bdf8' : '#f59e0b'));
+        hctx.fillRect(ex - 2.5, ey - 2.5, 5, 5);
+      }
+      const [px, py] = toMM(p.x, p.z);
+      hctx.fillStyle = '#fff'; hctx.beginPath(); hctx.arc(px, py, 3.2, 0, Math.PI*2); hctx.fill();
+      hctx.strokeStyle = '#fff'; hctx.beginPath(); hctx.moveTo(px, py); hctx.lineTo(px + Math.sin(p.yaw)*10, py - Math.cos(p.yaw)*10); hctx.stroke();
+    }
+
+    // =========================================================================
+    // 4. PHYSICS, CITY HEAT, DAY/NIGHT & COMBAT
+    // =========================================================================
+    function strikeAction() {
+      const p = state.player, r = state.rogue;
+      if (p.strikeTimer > 0 || p.stamina < 8) return;
+      p.stamina -= 8; p.strikeTimer = 0.22;
+
+      if (r.alive && Math.hypot(r.x - p.x, r.z - p.z) < 3.0) {
+        const dmg = r.staggerTimer > 0 ? 45 : 22;
+        r.hp = Math.max(0, r.hp - dmg);
+        const xp = Math.round(35 * getTimeInfo().mult);
+        gainEssence(xp);
+        addLog(`Hit Rogue Cultivator for ${dmg} DMG! (+${xp} Essence)`);
+        if (r.hp <= 0) {
+          r.alive = false; r.respawnTimer = 10.0;
+          p.credits += 80; p.dualRecords = Math.min(3, p.dualRecords + 1);
+          addLog(`Rogue Cultivator defeated! +80 Credits & Dual-Core Fragment (${p.dualRecords}/3).`);
+        }
+      } else {
+        addLog('Combat Attack (-8 Stamina)');
+      }
+    }
+
+    function gainEssence(amt) {
+      const p = state.player;
+      p.essence += amt;
+      if (p.essence >= p.essenceCap) {
+        p.essence -= p.essenceCap;
+        p.realmTier = Math.min(4, p.realmTier + 1);
+        p.essenceCap = Math.round(p.essenceCap * 1.35);
+        addLog(`REALM BREAKTHROUGH! Advanced to Tier ${p.realmTier}.`);
+      }
+    }
+
+    function updatePhysics(dt) {
+      state.time += dt;
+      state.timeHours = (state.timeHours + dt * 0.08) % 24.0;
+      const p = state.player, r = state.rogue;
+
+      if (p.dodging) { p.dodgeTimer -= dt; if (p.dodgeTimer <= 0) p.dodging = false; }
+      if (p.parryTimer > 0) p.parryTimer = Math.max(0, p.parryTimer - dt);
+      if (p.strikeTimer > 0) p.strikeTimer = Math.max(0, p.strikeTimer - dt);
+
+      // Corrupt patrol movement when Heat >= 25
+      if (p.heat >= 25) {
+        state.patrol.x += state.patrol.dir * 2.2 * dt;
+        if (Math.abs(state.patrol.x) > 9.0) state.patrol.dir *= -1;
+      }
+
+      // Rogue Cultivator AI & Manual Parry/Dodge interaction
+      if (!r.alive) {
+        r.respawnTimer -= dt;
+        if (r.respawnTimer <= 0) { r.alive = true; r.hp = r.maxHp; r.staggerTimer = 0; }
+      } else {
+        if (r.staggerTimer > 0) r.staggerTimer = Math.max(0, r.staggerTimer - dt);
+        const distR = Math.hypot(r.x - p.x, r.z - p.z);
+        if (distR < 4.5 && r.staggerTimer <= 0) {
+          r.attackCD -= dt;
+          if (r.attackCD <= 0) {
+            r.attackCD = 2.6;
+            if (p.dodging) { addLog('Perfect Dodge! Evaded Rogue strike.'); }
+            else if (p.parryTimer > 0) { r.staggerTimer = 2.5; p.stamina = Math.min(100, p.stamina + 15); addLog('TIMED PARRY! Rogue Cultivator staggered (2x DMG window)!'); }
+            else if (p.blocking) { p.hp = Math.max(10, p.hp - 5); addLog('Blocked Rogue strike (-5 HP).'); }
+            else { p.hp = Math.max(10, p.hp - 16); addLog('Hit by Rogue Cultivator (-16 HP)!'); }
+          }
+        }
+      }
+
+      const turn = 2.1;
+      if (state.keys['q'] || state.keys['arrowleft']) p.yaw -= turn * dt;
+      if (state.keys['e'] || state.keys['arrowright']) p.yaw += turn * dt;
+
+      let fwd = 0, strafe = 0;
+      if (state.keys['w'] || state.keys['arrowup']) fwd += 1;
+      if (state.keys['s'] || state.keys['arrowdown']) fwd -= 1;
+      if (state.keys['a']) strafe -= 1;
+      if (state.keys['d']) strafe += 1;
+
+      const moving = fwd !== 0 || strafe !== 0;
+      p.sprinting = moving && !!state.keys['shift'] && p.stamina > 2;
+      if (p.sprinting) p.stamina = Math.max(0, p.stamina - 18 * dt);
+      else p.stamina = Math.min(100, p.stamina + 15 * dt);
+
+      const speed = p.sprinting ? 8.0 : 5.0;
+      const len = Math.hypot(fwd, strafe);
+      const nf = len ? fwd/len : 0, ns = len ? strafe/len : 0;
+      const wvx = moving ? (-Math.sin(p.yaw)*nf - Math.cos(p.yaw)*ns)*speed : 0;
+      const wvz = moving ? ( Math.cos(p.yaw)*nf - Math.sin(p.yaw)*ns)*speed : 0;
+      const rate = moving ? 12.0 : 7.0;
+      p.vx += (wvx - p.vx) * Math.min(1, dt * rate);
+      p.vz += (wvz - p.vz) * Math.min(1, dt * rate);
+
+      if (canMoveTo(p.x + p.vx*dt, p.z)) p.x += p.vx*dt; else p.vx = 0;
+      if (canMoveTo(p.x, p.z + p.vz*dt)) p.z += p.vz*dt; else p.vz = 0;
+
+      const spd = Math.hypot(p.vx, p.vz);
+      if (p.grounded && spd > 0.2) p.bobPhase += dt * spd * 2.2;
+      if (!p.grounded) {
+        p.vy -= 16.5 * dt;
+        p.jumpOffset += p.vy * dt;
+        if (p.jumpOffset <= 0) {
+          p.jumpOffset = 0;
+          p.vy = 0;
+          p.grounded = true;
+        }
+        p.y = 1.72 + p.jumpOffset;
+      } else {
+        p.y += (1.72 + (spd > 0.2 ? Math.sin(p.bobPhase*2)*0.028 : 0) - p.y) * Math.min(1, dt*10);
+      }
+      p.camRoll += (strafe * (p.sprinting ? 0.032 : 0.018) - p.camRoll) * Math.min(1, dt*7);
+
+      let best = null, bestD = 3.8;
+      for (const ent of state.interactables) {
+        if (ent.id === 'rogue_enemy' && !r.alive) continue;
+        const dx = ent.x - p.x, dz = ent.z - p.z, d = Math.hypot(dx, dz);
+        if (d < bestD) {
+          let diff = Math.atan2(-dx, dz) - p.yaw;
+          while (diff > Math.PI) diff -= 2*Math.PI; while (diff < -Math.PI) diff += 2*Math.PI;
+          if (Math.abs(diff) < 0.85) { best = ent; bestD = d; }
+        }
+      }
+      state.focused = best;
+      const pill = document.getElementById('promptPill'), ibtn = document.getElementById('interactBtn');
+      if (best) { pill.classList.remove('hidden'); pill.innerHTML = `[R] <strong>${best.label}</strong>`; ibtn.disabled = false; }
+      else { pill.classList.add('hidden'); ibtn.disabled = true; }
+    }
+
+    function updateUI() {
+      const p = state.player, ti = getTimeInfo();
+      const hh = String(Math.floor(state.timeHours)).padStart(2,'0'), mm = String(Math.floor((state.timeHours%1)*60)).padStart(2,'0');
+      document.getElementById('districtBadge').textContent = getDistrictName(p.x, p.z);
+      document.getElementById('timeBadge').textContent = `${hh}:${mm} · ${ti.name} (${ti.mult.toFixed(1)}x Ess)`;
+      document.getElementById('heatTierBadge').textContent = p.heat >= 60 ? 'Heat: Hit Squads!' : (p.heat >= 25 ? 'Heat: Corrupt Patrols' : 'Heat: Clear');
+      document.getElementById('hpVal').textContent = `${Math.round(p.hp)}/100`; document.getElementById('hpBar').style.width = `${p.hp}%`;
+      document.getElementById('stamVal').textContent = `${Math.round(p.stamina)}/100`; document.getElementById('stamBar').style.width = `${p.stamina}%`;
+      document.getElementById('essVal').textContent = `${Math.round(p.essence)}/${p.essenceCap}`; document.getElementById('essBar').style.width = `${Math.min(100,(p.essence/p.essenceCap)*100)}%`;
+      document.getElementById('heatVal').textContent = `${Math.round(p.heat)}%`; document.getElementById('heatBar').style.width = `${p.heat}%`;
+      document.getElementById('realmReadout').textContent = `Tier ${p.realmTier} · Credits: ${p.credits}`;
+      let motion = 'IDLE';
+      if (!p.grounded) motion = 'AIRBORNE';
+      else if (p.dodging) motion = 'DODGING';
+      else if (p.strikeTimer > 0) motion = 'STRIKING';
+      else if (p.parryTimer > 0) motion = 'PARRYING';
+      else if (p.blocking) motion = 'BLOCKING';
+      else if (p.sprinting) motion = 'SPRINTING';
+      else if (Math.hypot(p.vx, p.vz) > 0.3) motion = 'MOVING';
+      document.getElementById('motionState').textContent = motion;
+
+      document.getElementById('factionGrid').innerHTML = Object.values(state.factions).map(f =>
+        `<div class="p-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
+           <div class="font-semibold text-[var(--foreground)]">${f.name}</div>
+           <div class="text-[var(--muted-foreground)]">Rep ${f.rep} · Intel ${f.intel}%</div>
+         </div>`
+      ).join('');
+    }
+
+    function setPanel(title, tag, body, choices) {
+      document.getElementById('panelTitle').textContent = title;
+      document.getElementById('panelTag').textContent = tag;
+      document.getElementById('panelBody').innerHTML = body;
+      const box = document.getElementById('panelChoices'); box.innerHTML = '';
+      choices.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'text-left px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition text-xs';
+        b.innerHTML = c.label; b.onclick = c.onClick; box.appendChild(b);
+      });
+    }
+
+    function triggerInteract() {
+      const ent = state.focused; if (!ent) return;
+      const p = state.player, f = state.factions;
+      if (ent.id === 'safehouse_door') {
+        setPanel('Safehouse Compound Entrance', 'District 1', `<p>Your 4-room Safehouse &amp; Training Interior lies behind this reinforced door.</p>`, [
+          { label: 'Enter 4-Room Interior Demo (demo_mode.html)', onClick: () => { window.location.href = 'demo_mode.html'; } }
+        ]);
+      } else if (ent.id === 'neon_fixer') {
+        setPanel('Silver Halo VIP Club Promoter', 'District 2 · Neon Plaza', `<p>"Celebrities and Guild captains drop serious credits here—if you keep quiet about the shipments out back."</p>`, [
+          { label: `[${p.gift}] Extort VIP Kickback (+100 Credits, +15 Heat, +15 Guild Intel)`, onClick: () => { p.credits+=100; p.heat=Math.min(100,p.heat+15); f.SilverHaloGuild.intel=Math.min(100,f.SilverHaloGuild.intel+15); addLog('Extorted Neon Plaza VIP Club (+100 Credits).'); triggerInteract(); } }
+        ]);
+      } else if (ent.id === 'bureau_desk') {
+        setPanel('Public Hunter Bureau Terminal', 'District 3 · City Bureau', `<p>Licensed hunter bounties—and an encrypted bribery chute for clearing Heat.</p>`, [
+          { label: 'Bribe Corrupt Bureau Officer (-100 Credits, -30% Heat)', onClick: () => { if (p.credits>=100 && p.heat>0){ p.credits-=100; p.heat=Math.max(0,p.heat-30); f.CityBureau.rep+=5; f.CityBureau.intel=Math.min(100,f.CityBureau.intel+10); addLog('Bribed City Bureau (-30% Heat).'); triggerInteract(); } } }
+        ]);
+      } else if (ent.id === 'aether_guard') {
+        setPanel('Aether Corp R&D Security Gate', 'District 4 · Aether Tower', `<p>Western Heart Circle research tower. Unauthorized entry is met with lethal force.</p>`, [
+          { label: `[${p.gift}] Infiltrate Lab Log (+25 Aether Intel, +12 Heat, +1 Dual-Core Fragment)`, onClick: () => { f.AetherCorpRND.intel=Math.min(100,f.AetherCorpRND.intel+25); p.heat=Math.min(100,p.heat+12); p.dualRecords=Math.min(3,p.dualRecords+1); addLog(`Infiltrated Aether Corp logs! Dual-Core Fragments: ${p.dualRecords}/3.`); triggerInteract(); } }
+        ]);
+      } else if (ent.id === 'market_broker') {
+        setPanel('Black Market Broker', 'District 5 · Underground', `<p>"Illicit manuals, essence vials, and Syndicate hits. Credits talk."</p>`, [
+          { label: 'Buy Illicit Essence Vial (-75 Credits, +90 Essence)', onClick: () => { if (p.credits>=75){ p.credits-=75; gainEssence(90); f.CrimsonSyndicate.rep+=8; addLog('Bought Illicit Essence Vial (+90 Essence).'); triggerInteract(); } } },
+          { label: 'Run Syndicate Smuggle Drop (+120 Credits, +18 Heat)', onClick: () => { p.credits+=120; p.heat=Math.min(100,p.heat+18); f.CrimsonSyndicate.rep+=10; addLog('Completed Syndicate drop (+120 Credits).'); triggerInteract(); } }
+        ]);
+      } else if (ent.id === 'shrine_node') {
+        const gain = Math.round(65 * getTimeInfo().mult);
+        setPanel('Outskirts Spirit Anomaly Shrine', 'District 6 · Hotspot', `<p>Unpoliced ambient spirit/mana rift. Yield scales with Time of Day (<strong class="font-mono">+${gain} Essence</strong>).</p>`, [
+          { label: `Cultivate at Rift (+${gain} Essence)`, onClick: () => { gainEssence(gain); addLog(`Cultivated at Outskirts Shrine (+${gain} Essence).`); triggerInteract(); } }
+        ]);
+      } else if (ent.id === 'rogue_enemy') {
+        setPanel('Hostile Rogue Cultivator', 'District 6 · Combat', `<p>HP: ${state.rogue.hp}/${state.rogue.maxHp}. Use <strong class="font-mono">G</strong> to Attack, <strong class="font-mono">F</strong> to Timed Parry, <strong class="font-mono">Space</strong> to Jump, and <strong class="font-mono">V</strong> to Dodge!</p>`, [
+          { label: 'Strike Rogue Cultivator (G)', onClick: strikeAction }
+        ]);
+      }
+    }
+
+    function performJump() {
+      const p = state.player;
+      if (!p.grounded) return;
+      p.grounded = false;
+      p.vy = 5.6;
+      addLog('Jump (Space)');
+    }
+
+    function performDodge() {
+      const p = state.player; if (p.dodging || p.stamina < 20) return;
+      p.stamina -= 20; p.dodging = true; p.dodgeTimer = 0.28;
+      const nx = p.x - Math.sin(p.yaw)*1.6, nz = p.z + Math.cos(p.yaw)*1.6;
+      if (canMoveTo(nx, p.z)) p.x = nx; if (canMoveTo(p.x, nz)) p.z = nz;
+      addLog('Directional Dodge (-20 Stamina)');
+    }
+
+    // Left-Click Drag Camera (strictly no hover cursor tracker!)
+    glCanvas.addEventListener('mousedown', e => { if (e.button !== 0) return; state.dragging = true; state.lastMouseX = e.clientX; state.lastMouseY = e.clientY; glCanvas.focus(); });
+    window.addEventListener('mouseup', () => { state.dragging = false; });
+    window.addEventListener('mousemove', e => {
+      if (!state.dragging) return;
+      state.player.yaw += (e.clientX - state.lastMouseX) * 0.007;
+      state.player.pitch = Math.max(-0.65, Math.min(0.65, state.player.pitch - (e.clientY - state.lastMouseY) * 0.005));
+      state.lastMouseX = e.clientX; state.lastMouseY = e.clientY;
+    });
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase(); state.keys[k] = true;
+      if (k === ' ') { e.preventDefault(); performJump(); }
+      else if (k === 'v') { performDodge(); }
+      else if (k === 'f' && !state.player.blocking) { state.player.blocking = true; state.player.parryTimer = 0.26; }
+      else if (k === 'g') strikeAction();
+      else if (k === 'r') triggerInteract();
+    });
+    window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); state.keys[k] = false; if (k === 'f') { state.player.blocking = false; state.player.parryTimer = 0; } });
+
+    document.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', () => {
+      const act = btn.dataset.act, p = state.player;
+      if (act === 'turnL') p.yaw -= 0.3; else if (act === 'turnR') p.yaw += 0.3;
+      else { const d = act === 'forward' ? 1.0 : -1.0; const nx = p.x - Math.sin(p.yaw)*d, nz = p.z + Math.cos(p.yaw)*d; if (canMoveTo(nx,p.z)) p.x=nx; if (canMoveTo(p.x,nz)) p.z=nz; }
+    }));
+
+    document.getElementById('jumpBtn').onclick = performJump;
+    document.getElementById('dodgeBtn').onclick = performDodge;
+    document.getElementById('parryBtn').onclick = () => { state.player.blocking = !state.player.blocking; if (state.player.blocking) state.player.parryTimer = 0.26; };
+    document.getElementById('strikeBtn').onclick = strikeAction;
+    document.getElementById('interactBtn').onclick = triggerInteract;
+    document.getElementById('advanceTimeBtn').onclick = () => { state.timeHours = (state.timeHours + 3.0) % 24.0; addLog(`Time advanced -> ${Math.floor(state.timeHours)}:00 (${getTimeInfo().name})`); };
+    document.getElementById('giftSelect').onchange = e => { state.player.gift = e.target.value; };
+    document.getElementById('methodSelect').onchange = e => { state.player.method = e.target.value; };
+    document.getElementById('fastTravelSelect').onchange = e => {
+      const dest = FAST_TRAVEL[e.target.value];
+      if (dest) { state.player.x = dest[0]; state.player.z = dest[1]; state.player.yaw = dest[2]; state.player.vx = 0; state.player.vz = 0; addLog(`Fast-traveled to ${getDistrictName(dest[0], dest[1])}`); e.target.value = ''; }
+    };
+
+    if (initGL()) {
+      addLog('Full City Mode loaded (6 Districts). Hold Left-Click + drag to look around.');
+      let last = performance.now();
+      const loop = ts => {
+        const dt = Math.min(0.05, (ts - last)/1000); last = ts;
+        updatePhysics(dt); renderCity(); drawHUD(); updateUI();
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
