@@ -361,25 +361,33 @@
         return (baseCol * diff + vec3(spec)) * lCol * atten;
       }
 
+      vec3 aces(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
       void main() {
         vec4 tex = texture2D(uTex, vUV * uUVScale);
         vec3 baseCol = tex.rgb * uTint;
         if (uEmissive > 0.01) {
-          gl_FragColor = vec4(baseCol * (1.0 + uEmissive), tex.a);
+          vec3 em = aces(baseCol * (1.0 + uEmissive));
+          gl_FragColor = vec4(pow(em, vec3(1.0 / 2.2)), tex.a);
           return;
         }
         vec3 N = normalize(vNorm);
         vec3 V = normalize(uCamPos - vWorldPos);
-        float floorAO = mix(0.70, 1.0, clamp(vWorldPos.y / 0.42, 0.0, 1.0));
-        vec3 lit = baseCol * vec3(0.24, 0.27, 0.33) * floorAO;
-        lit += calcLight(vec3(0.0, 3.8, 0.0),    vec3(0.85, 0.92, 1.05), 11.5, N, V, baseCol) * floorAO; // Central Hall
-        lit += calcLight(vec3(-2.4, 3.3, 1.4),   vec3(1.05, 0.76, 0.48), 7.5,  N, V, baseCol) * floorAO; // Punching Bag Warm Lamp
-        lit += calcLight(vec3(-9.4, 3.5, 0.0),   vec3(0.32, 0.88, 0.95), 10.5, N, V, baseCol) * floorAO; // Western Arcane Study
-        lit += calcLight(vec3(9.4, 3.4, 0.0),    vec3(1.05, 0.72, 0.44), 10.5, N, V, baseCol) * floorAO; // Eastern Private Suite
-        lit += calcLight(vec3(0.0, 3.5, 9.2),    vec3(1.02, 0.36, 0.32), 10.0, N, V, baseCol) * floorAO; // Northern Syndicate Alcove
-        lit += calcLight(vec3(0.6, 2.2, 1.8),    vec3(0.38, 0.75, 1.15), 5.5,  N, V, baseCol);           // Vespera Rim
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.16;
-        lit += vec3(0.35, 0.58, 0.95) * rim;
+        float floorAO = mix(0.64, 1.0, clamp(vWorldPos.y / 0.45, 0.0, 1.0));
+        float ceilAO = mix(1.0, 0.78, clamp((vWorldPos.y - 3.55) / 0.55, 0.0, 1.0));
+        float ao = floorAO * ceilAO;
+        vec3 lit = baseCol * vec3(0.24, 0.28, 0.35) * ao;
+        lit += calcLight(vec3(0.0, 3.8, 0.0),    vec3(0.90, 0.96, 1.12), 12.5, N, V, baseCol) * ao; // Central Hall
+        lit += calcLight(vec3(-2.4, 3.3, 1.4),   vec3(1.12, 0.78, 0.46), 8.0,  N, V, baseCol) * ao; // Punching Bag Warm Lamp
+        lit += calcLight(vec3(-9.4, 3.5, 0.0),   vec3(0.32, 0.92, 1.02), 11.0, N, V, baseCol) * ao; // Western Arcane Study
+        lit += calcLight(vec3(9.4, 3.4, 0.0),    vec3(1.10, 0.72, 0.44), 11.0, N, V, baseCol) * ao; // Eastern Private Suite
+        lit += calcLight(vec3(0.0, 3.5, 9.2),    vec3(1.08, 0.34, 0.30), 10.5, N, V, baseCol) * ao; // Northern Syndicate Alcove
+        lit += calcLight(vec3(0.6, 2.2, 1.8),    vec3(0.42, 0.80, 1.20), 6.0,  N, V, baseCol);      // Vespera Rim
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.22;
+        lit += vec3(0.38, 0.62, 1.00) * rim;
+        lit = pow(aces(lit), vec3(1.0 / 2.2));
         gl_FragColor = vec4(lit, tex.a);
       }
     `;
@@ -482,20 +490,25 @@
 
     function buildProceduralTextures() {
       textures.white = makeTex(4, (g, s) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s); });
-      textures.wall = makeTex(256, (g, s) => {
-        g.fillStyle = '#242a38'; g.fillRect(0, 0, s, s);
-        for (let i = 0; i < 600; i++) {
-          g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.04)';
+      textures.wall = makeTex(512, (g, s) => {
+        g.fillStyle = '#232938'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 1800; i++) {
+          g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.055)';
           g.fillRect(Math.random()*s, Math.random()*s, 3, 3);
         }
-        g.strokeStyle = '#181c26'; g.lineWidth = 3; g.strokeRect(2, 2, s-4, s-4);
-        g.fillStyle = '#141822'; g.fillRect(0, s-24, s, 24);
+        g.strokeStyle = '#151923'; g.lineWidth = 4; g.strokeRect(2, 2, s-4, s-4);
+        g.strokeStyle = 'rgba(255,255,255,0.04)'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(s*0.5, 0); g.lineTo(s*0.5, s); g.stroke();
+        g.fillStyle = '#11151f'; g.fillRect(0, s-36, s, 36);
+        g.fillStyle = '#2e384d'; g.fillRect(0, s-40, s, 4);
       });
-      textures.wood = makeTex(256, (g, s) => {
-        g.fillStyle = '#2c221c'; g.fillRect(0, 0, s, s);
+      textures.wood = makeTex(512, (g, s) => {
+        g.fillStyle = '#2a201a'; g.fillRect(0, 0, s, s);
         for (let y = 0; y < s; y += 32) {
-          g.fillStyle = (y/32)%2 === 0 ? '#362921' : '#2f241d'; g.fillRect(0, y, s, 30);
-          g.strokeStyle = '#1b1410'; g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
+          g.fillStyle = (y/32)%2 === 0 ? '#372a21' : '#2e221b'; g.fillRect(0, y, s, 30);
+          g.fillStyle = 'rgba(255,220,180,0.03)';
+          for (let k=0;k<6;k++) g.fillRect(Math.random()*s, y + Math.random()*24, 48, 2);
+          g.strokeStyle = '#17110d'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
         }
       });
       textures.slate = makeTex(256, (g, s) => {
@@ -745,7 +758,11 @@
       drawWallWithDoor(0, 5.6, 11.4, 4.1, 0.24, 2.6, 2.8, true,  [0.95, 0.30, 0.28]); // North Door -> Syndicate Alcove
       drawWallWithDoor(-5.6, 0, 11.4, 4.1, 0.24, 2.6, 2.8, false, [0.28, 0.85, 0.90]); // West Door -> Arcane Study
       drawWallWithDoor(5.6, 0, 11.4, 4.1, 0.24, 2.6, 2.8, false, [1.0, 0.72, 0.40]);  // East Door -> Private Suite
-      drawMesh(meshes.box, mat4Model(0, 4.02, 0, 0, 0, 0, 3.2, 0.08, 0.3), textures.white, [0.82,0.92,1.0], 1.0, 8);
+      drawMesh(meshes.box, mat4Model(0, 4.02, 0, 0, 0, 0, 3.2, 0.08, 0.3), textures.white, [0.82,0.92,1.0], 1.25, 8);
+      for (const bx of [-3.4, 3.4]) drawMesh(meshes.box, mat4Model(bx, 3.96, 0, 0, 0, 0, 0.32, 0.28, 11.2), textures.wood, [0.65,0.58,0.52], 0, 24);
+      // City Surveillance Monitor on South Wall
+      drawMesh(meshes.box, mat4Model(0, 2.15, -5.44, 0, 0, 0, 2.2, 1.2, 0.08), textures.white, [0.10,0.14,0.20], 0, 48);
+      drawMesh(meshes.box, mat4Model(0, 2.15, -5.39, 0, 0, 0, 2.02, 1.04, 0.02), textures.white, [0.18,0.55,0.85], 0.85, 16);
 
       // Swinging 3D Heavy Punching Bag
       const b = state.bag, pivY = 4.0;
@@ -774,10 +791,14 @@
       drawMesh(meshes.box, mat4Model(-9.4, 2.05, -5.0, 0, 0, 0, 7.6, 4.1, 0.24), textures.wall, [0.85,0.9,1.0], 0, 12, [3,2]);
       drawMesh(meshes.box, mat4Model(-9.4, 4.02, 0, 0, 0, 0, 2.2, 0.08, 0.28), textures.white, [0.3,0.9,0.95], 1.1, 8);
 
-      // Cultivation Shrine (-9.6, 2.6)
+      // Cultivation Shrine (-9.6, 2.6) + Orbiting Spirit Motes
       drawMesh(meshes.box, mat4Model(-9.6, 0.22, 2.6, 0, 0, 0, 1.5, 0.44, 1.5), textures.wall, [0.85,0.92,1], 0, 24);
-      drawMesh(meshes.box, mat4Model(-9.6, 0.55, 2.6, 0, 0, 0, 1.0, 0.22, 1.0), textures.white, [0.22,0.82,0.55], 0.45, 48);
-      drawMesh(meshes.box, mat4Model(-9.6, 1.25 + Math.sin(t*2.2)*0.1, 2.6, 0.4, t*1.4, 0.4, 0.28, 0.46, 0.28), textures.white, [0.35,0.95,0.65], 0.9, 64);
+      drawMesh(meshes.box, mat4Model(-9.6, 0.55, 2.6, 0, 0, 0, 1.0, 0.22, 1.0), textures.white, [0.22,0.82,0.55], 0.55, 48);
+      drawMesh(meshes.box, mat4Model(-9.6, 1.25 + Math.sin(t*2.2)*0.1, 2.6, 0.4, t*1.4, 0.4, 0.28, 0.46, 0.28), textures.white, [0.35,0.95,0.65], 1.15, 64);
+      for (let m = 0; m < 3; m++) {
+        const a = t * 1.8 + m * 2.094;
+        drawMesh(meshes.sphere, mat4Model(-9.6 + Math.cos(a)*0.65, 1.25 + Math.sin(t*3+m)*0.15, 2.6 + Math.sin(a)*0.65, 0, 0, 0, 0.09, 0.09, 0.09), textures.white, [0.4, 1.0, 0.72], 1.6, 16);
+      }
 
       // Redacted Black-Box Archive Terminal (-12.2, -0.4)
       drawMesh(meshes.box, mat4Model(-12.2, 0.65, -0.4, 0, 0, 0, 0.72, 1.3, 1.1), textures.wall, [0.6,0.65,0.75], 0, 32);
@@ -918,13 +939,27 @@
     // =========================================================================
     // 4. 2D HUD OVERLAY (FPP GIFT VIEWMODEL, CROSSHAIR, 4-ROOM MINIMAP)
     // =========================================================================
+    const dustMotes = Array.from({length: 28}, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random()*1.6, s: 0.4 + Math.random()*0.6 }));
+
     function drawHUDOverlay() {
       const c = getThemeColors();
       const w = hudCanvas.width, h = hudCanvas.height, p = state.player;
       hctx.clearRect(0, 0, w, h);
 
+      // Subtle floating dust motes & cinematic vignette
+      hctx.fillStyle = 'rgba(180, 220, 255, 0.22)';
+      for (const dm of dustMotes) {
+        const dx = ((dm.x * w + Math.sin(state.time * 0.4 * dm.s + dm.y * 8) * 18 + w) % w);
+        const dy = ((dm.y * h - state.time * 12 * dm.s + h) % h);
+        hctx.beginPath(); hctx.arc(dx, dy, dm.r, 0, Math.PI * 2); hctx.fill();
+      }
+      const vig = hctx.createRadialGradient(w/2, h/2, h*0.32, w/2, h/2, w*0.66);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(2,5,12,0.44)');
+      hctx.fillStyle = vig; hctx.fillRect(0, 0, w, h);
+
       const bobX = Math.cos(p.bobPhase * 0.5) * (p.sprinting ? 14 : 6);
-      const bobY = Math.abs(Math.sin(p.bobPhase)) * (p.sprinting ? 14 : 5);
+      const bobY = Math.abs(Math.sin(p.bobPhase)) * (p.sprinting ? 14 : 5) + (p.grounded ? 0 : Math.max(-14, Math.min(14, -p.vy * 2.2)));
       const strikeThrust = p.strikeTimer > 0 ? Math.sin((p.strikeTimer / 0.22) * Math.PI) * 75 : 0;
       const gx = w * 0.78 + bobX + (p.blocking ? -115 : 0) - strikeThrust * 0.4;
       const gy = h * 0.78 + bobY + (p.blocking ? -45 : 0) - strikeThrust * 0.6;
